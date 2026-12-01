@@ -991,6 +991,11 @@ body[data-tab="convert"]{--sec:var(--sage)} body[data-tab="edit"]{--sec:var(--bl
 .py-tbl tr.dec td{background:var(--an-tot-bg);color:var(--an-tot-ink);font-weight:600}
 .py-tbl tr.tot td{font-weight:700;border-top:2px solid var(--rule)}
 .py-tbl tr.hm td{color:var(--muted);font-size:.78rem}
+.py-ed{font:inherit;font-size:.84rem;width:68px;border:1px solid transparent;border-bottom-color:var(--rule);border-radius:6px;background:transparent;color:var(--ink);padding:3px 5px;font-variant-numeric:tabular-nums}
+.py-ed:hover,.py-ed:focus{border-color:var(--rule);background:var(--paper);outline:none}
+.py-ed.t{width:110px}.py-ed.wide{width:100%;margin-top:8px;box-sizing:border-box}
+.py-link{font:inherit;border:0;background:none;color:var(--ink);font-weight:600;cursor:pointer;padding:0;text-align:start}
+.py-tbl tr.det > td{background:var(--soft);white-space:normal}
 .py-tbl tr.fri td{background:var(--py-fri)}
 .py-tbl tr.sat td{background:var(--py-sat)}
 :root{--py-fri:#e8f1fb;--py-sat:#f3e8f7}
@@ -1578,7 +1583,7 @@ a.ml-btn,a.ml-btn:visited{color:var(--ink);text-decoration:none}
     <span>יש גרסה חדשה של מהדק.</span>
     <button type="button" onclick="location.reload()">רענון</button>
   </div>
-  <footer class="ver"><svg viewBox="0 0 40 20" width="30" height="15" aria-hidden="true" class="mini-stapler"><path d="M3 16.5h33" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M4 12.5V10a4 4 0 0 1 4-4h22a5 5 0 0 1 5 5v1.5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg><span class="stamp">מהדק · גרסה 10.0 · עודכן 19.11.2026</span></footer>
+  <footer class="ver"><svg viewBox="0 0 40 20" width="30" height="15" aria-hidden="true" class="mini-stapler"><path d="M3 16.5h33" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M4 12.5V10a4 4 0 0 1 4-4h22a5 5 0 0 1 5 5v1.5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg><span class="stamp">מהדק · גרסה 10.1 · עודכן 19.11.2026</span></footer>
 </div>
 
 <script>
@@ -4873,16 +4878,16 @@ window.__nf=normalizeFile;
       w.appendChild(tb); d.appendChild(w); d.dataset.who=p.who; out.appendChild(d); });
   }
   /* ---- the month: approve each employee after checking, and enter them all into the payroll software together ---- */
-  let curMonth=null;
+  let curMonth=null; const openEmp=new Set();
   function monthOf(p){ const n=new Map(); p.days.forEach(d=>{ const k=d.date.getFullYear()+'-'+String(d.date.getMonth()+1).padStart(2,'0'); n.set(k,(n.get(k)||0)+1); }); return [...n].sort((a,b)=>b[1]-a[1])[0][0]; }
   const monthLabel=k=>{ const [y,m]=String(k||'').split('-'); return m?(+m)+'/'+y:''; };
   const savedOf=(c,mk,who)=>c.months&&c.months[mk]&&c.months[mk].emp&&c.months[mk].emp[who];
   const same=(s,p)=>s&&['reg','ot125','ot150','rest','total'].every(k=>Math.round(s[k])===Math.round(p.sum[k]))&&s.days===p.days.length;
   function approveCell(p){
     const c=company(), mk=monthOf(p), s=savedOf(c,mk,p.who), td=el('td'), b=el('button','py-btn'+(s&&same(s,p)?'':' dark')); b.type='button';
-    b.textContent=s?(same(s,p)?'נשמר ✓':'עדכון השמירה'):'אישור ושמירה';
+    b.textContent=s?(s.edited?'נערך ידנית · לחשב מחדש':same(s,p)?'נשמר ✓':'עדכון השמירה'):'אישור ושמירה';
     b.onclick=()=>{ c.months=c.months||{}; const m=c.months[mk]=c.months[mk]||{emp:{}};
-      m.emp[p.who]={who:p.who,days:p.days.length,reg:p.sum.reg,ot125:p.sum.ot125,ot150:p.sum.ot150,rest:p.sum.rest,total:p.sum.total,mode:p.R.mode||'rules',own:!!p.own,file:(results.sheets.find(x=>(x.people||[]).some(q=>q.who===p.who))||{}).file||'',at:new Date().toISOString()};
+      m.emp[p.who]={who:p.who,days:p.days.length,reg:p.sum.reg,ot125:p.sum.ot125,ot150:p.sum.ot150,rest:p.sum.rest,total:p.sum.total,mode:p.R.mode||'rules',own:!!p.own,rows:p.days.map(d=>({d:d.date.getFullYear()+'-'+String(d.date.getMonth()+1).padStart(2,'0')+'-'+String(d.date.getDate()).padStart(2,'0'),i:d.shifts.map(s=>fmtT(s.inM)).join(' / '),o:d.shifts.map(s=>fmtT(s.outM)).join(' / '),reg:d.reg,ot125:d.ot125,ot150:d.ot150,rest:d.rest,total:d.total})),file:(results.sheets.find(x=>(x.people||[]).some(q=>q.who===p.who))||{}).file||'',at:new Date().toISOString()};
       curMonth=mk; touch(c); drawResults(); drawMonth(); };
     td.appendChild(b); return td;
   }
@@ -4900,12 +4905,32 @@ window.__nf=normalizeFile;
     box.appendChild(el('p','sub',list.length+' עובדים אושרו לחודש הזה. המספרים בשעות עשרוניות, מוכנים להזנה בתוכנת השכר.'));
     const w=el('div','py-tbl'), t=el('table'), hr=el('tr'); ['עובד','ימי עבודה',...C.map(x=>x[1]),'אושר',''].forEach(x=>hr.appendChild(el('th',null,x))); t.appendChild(hr);
     const all={reg:0,ot125:0,ot150:0,rest:0,total:0}; let dd=0;
-    list.forEach(x=>{ const tr=el('tr'); tr.appendChild(el('td',null,x.who+(x.own?' · חישוב מיוחד':''))); tr.appendChild(el('td',null,String(x.days)));
-      C.forEach(([k])=>tr.appendChild(el('td',null,d2(x[k]||0)))); tr.appendChild(el('td',null,new Date(x.at).toLocaleDateString('he-IL',{day:'2-digit',month:'2-digit'})));
+    const nIn=(val,onCh,step)=>{ const i=el('input'); i.type='number'; i.step=step||'0.01'; i.min='0'; i.value=val; i.className='py-ed'; i.onchange=()=>onCh(i.value); return i; };
+    const tIn=(val,onCh)=>{ const i=el('input'); i.type='text'; i.value=val||''; i.className='py-ed t'; i.onchange=()=>onCh(i.value); return i; };
+    const H2m=v=>Math.max(0,Math.round((parseFloat(String(v).replace(',','.'))||0)*60));
+    const sumRows=x=>{ const r=x.rows||[]; ['reg','ot125','ot150','rest'].forEach(k=>{ x[k]=r.reduce((a,y)=>a+(y[k]||0),0); }); x.total=x.reg+x.ot125+x.ot150+x.rest; x.days=r.filter(y=>y.total>0).length; };
+    const save=x=>{ x.edited=true; touch(c); drawMonth(); if(results) drawResults(); };
+    list.forEach(x=>{ const tr=el('tr'); const open=openEmp.has(x.who);
+      const nm=el('td'); const tg=el('button','py-link',(open?'▾ ':'◂ ')+x.who+(x.own?' · חישוב מיוחד':'')+(x.edited?' · נערך':'')); tg.type='button'; tg.onclick=()=>{ if(openEmp.has(x.who)) openEmp.delete(x.who); else openEmp.add(x.who); drawMonth(); }; nm.appendChild(tg); tr.appendChild(nm);
+      const dtd=el('td'); dtd.appendChild(nIn(x.days,v=>{ x.days=Math.max(0,Math.round(+v||0)); save(x); },'1')); tr.appendChild(dtd);
+      C.forEach(([k])=>{ const td=el('td'); if(k==='total') td.appendChild(el('span',null,d2(x.total||0))); else td.appendChild(nIn(d2(x[k]||0),v=>{ x[k]=H2m(v); x.total=(x.reg||0)+(x.ot125||0)+(x.ot150||0)+(x.rest||0); save(x); })); tr.appendChild(td); });
+      tr.appendChild(el('td',null,new Date(x.at).toLocaleDateString('he-IL',{day:'2-digit',month:'2-digit'})));
       const rm=el('button','py-btn','הסרה'); rm.type='button'; let armed=false;
       rm.onclick=()=>{ if(!armed){ armed=true; rm.textContent='ללחוץ שוב'; setTimeout(()=>{ armed=false; rm.textContent='הסרה'; },4000); return; }
-        delete c.months[curMonth].emp[x.who]; touch(c); drawMonth(); if(results) drawResults(); };
+        delete c.months[curMonth].emp[x.who]; openEmp.delete(x.who); touch(c); drawMonth(); if(results) drawResults(); };
       const td=el('td'); td.appendChild(rm); tr.appendChild(td); t.appendChild(tr);
+      if(open){ const dr=el('tr','det'); const dc=el('td'); dc.colSpan=C.length+4;
+        if(!x.rows||!x.rows.length){ dc.appendChild(el('p','sub','אין פירוט יומי שמור לעובד הזה (הוא אושר בגרסה קודמת). מעלים שוב את קובץ הנוכחות ולוחצים על "אישור ושמירה", והפירוט יישמר.')); }
+        else{ const w2=el('div','py-tbl'), tb=el('table'), h2=el('tr'); ['תאריך','יום','כניסה','יציאה',...C.map(y=>y[1]),''].forEach(y=>h2.appendChild(el('th',null,y))); tb.appendChild(h2);
+          x.rows.forEach((y,ri)=>{ const dt=new Date(y.d+'T00:00:00'), dw=dt.getDay(); const r2=el('tr',dw===5?'fri':dw===6?'sat':'');
+            r2.appendChild(el('td',null,fmtD(dt))); r2.appendChild(el('td',null,DAYS[dw]));
+            const ti=el('td'); ti.appendChild(tIn(y.i,v=>{ y.i=v; save(x); })); r2.appendChild(ti); const to=el('td'); to.appendChild(tIn(y.o,v=>{ y.o=v; save(x); })); r2.appendChild(to);
+            C.forEach(([k])=>{ const c2=el('td'); if(k==='total') c2.appendChild(el('span',null,d2(y.total||0))); else c2.appendChild(nIn(d2(y[k]||0),v=>{ y[k]=H2m(v); y.total=(y.reg||0)+(y.ot125||0)+(y.ot150||0)+(y.rest||0); sumRows(x); save(x); })); r2.appendChild(c2); });
+            const dl=el('td'); const db=el('button','py-btn','✕'); db.type='button'; db.title='הסרת היום'; db.onclick=()=>{ x.rows.splice(ri,1); sumRows(x); save(x); }; dl.appendChild(db); r2.appendChild(dl); tb.appendChild(r2); });
+          w2.appendChild(tb); dc.appendChild(w2);
+          dc.appendChild(el('p','sub','שינוי בשעות של יום מעדכן אוטומטית את הסיכום של העובד. שינוי ישיר בסיכום (בשורה העליונה) לא משנה את הפירוט.')); }
+        const nt=el('input'); nt.type='text'; nt.className='py-ed t wide'; nt.placeholder='הערה לעובד (למשל: חופשה, תוספת ידנית…)'; nt.value=x.note||''; nt.onchange=()=>{ x.note=nt.value; touch(c); };
+        dc.appendChild(nt); dr.appendChild(dc); t.appendChild(dr); }
       for(const k in all) all[k]+=x[k]||0; dd+=x.days; });
     const tot=el('tr','tot'); tot.appendChild(el('td',null,'סה״כ')); tot.appendChild(el('td',null,String(dd))); C.forEach(([k])=>tot.appendChild(el('td',null,d2(all[k])))); tot.append(el('td'),el('td')); t.appendChild(tot);
     w.appendChild(t); box.appendChild(w);
