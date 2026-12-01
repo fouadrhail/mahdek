@@ -1569,7 +1569,7 @@ a.ml-btn,a.ml-btn:visited{color:var(--ink);text-decoration:none}
     <span>יש גרסה חדשה של מהדק.</span>
     <button type="button" onclick="location.reload()">רענון</button>
   </div>
-  <footer class="ver"><svg viewBox="0 0 40 20" width="30" height="15" aria-hidden="true" class="mini-stapler"><path d="M3 16.5h33" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M4 12.5V10a4 4 0 0 1 4-4h22a5 5 0 0 1 5 5v1.5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg><span class="stamp">מהדק · גרסה 9.7 · עודכן 19.11.2026</span></footer>
+  <footer class="ver"><svg viewBox="0 0 40 20" width="30" height="15" aria-hidden="true" class="mini-stapler"><path d="M3 16.5h33" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M4 12.5V10a4 4 0 0 1 4-4h22a5 5 0 0 1 5 5v1.5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg><span class="stamp">מהדק · גרסה 9.8 · עודכן 19.11.2026</span></footer>
 </div>
 
 <script>
@@ -4782,13 +4782,16 @@ window.__nf=normalizeFile;
     }
     return {sheet:'PDF',people:[...people].map(([who,rows])=>({who,rows})),pdf:true};
   }
+  /* some attendance systems write a wrong sheet size (e.g. A1:A14 while the data runs to column Y): measure the real cells */
+  function fixRef(ws){ let r0=1e9,c0=1e9,r1=-1,c1=-1; Object.keys(ws).forEach(k=>{ if(k[0]==='!') return; const a=XLSX.utils.decode_cell(k); if(a.r<r0) r0=a.r; if(a.c<c0) c0=a.c; if(a.r>r1) r1=a.r; if(a.c>c1) c1=a.c; });
+    if(r1>=0) ws['!ref']=XLSX.utils.encode_range({s:{r:Math.min(r0,0),c:Math.min(c0,0)},e:{r:r1,c:c1}}); }
   async function readFiles(files){
     const out=$('pyOut'); out.textContent='קורא את הקובץ…'; const sheets=[];
     for(const f of files){
       if(/\.pdf$/i.test(f.name)||f.type==='application/pdf'){ try{ const r=await readPdf(f); r.file=f.name; if(!r.people.length) r.error='לא מצאתי בדוח שורות עם תאריך ושעות כניסה ויציאה'; sheets.push(r); }catch(_){ sheets.push({file:f.name,sheet:'',error:'לא הצלחתי לקרוא את ה־PDF (אם הוא סרוק, עדיף לשלוח את הדוח כאקסל)'}); } continue; }
       try{ await window.__mhNeed('xlsx'); }catch(_){ sheets.push({file:f.name,sheet:'',error:'לא הצלחתי לטעון את קורא האקסל. בדוק חיבור לאינטרנט ונסה שוב.'}); continue; }
       try{ const wb=XLSX.read(new Uint8Array(await f.arrayBuffer()),{type:'array',cellDates:true});
-        wb.SheetNames.forEach(n=>{ const aoa=XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,raw:true,defval:null}); const r=readSheet(n,aoa); r.file=f.name; sheets.push(r); }); }
+        wb.SheetNames.forEach(n=>{ const ws=wb.Sheets[n]; fixRef(ws); const aoa=XLSX.utils.sheet_to_json(ws,{header:1,raw:true,defval:null}); const r=readSheet(n,aoa); r.file=f.name; sheets.push(r); }); }
       catch(_){ sheets.push({file:f.name,sheet:'',error:'לא הצלחתי לפתוח את הקובץ'}); }
     }
     /* the same employee across files and sheets is one person */
