@@ -957,6 +957,41 @@ body[data-tab="convert"]{--sec:var(--sage)} body[data-tab="edit"]{--sec:var(--bl
 .lb-list small{display:block;color:var(--muted);font-size:.78rem}
 .lb-list .ans{display:block;margin-top:4px;padding:6px 10px;border-radius:8px;background:var(--soft);font-size:.86rem;white-space:pre-wrap}
 .lb-list .rowb{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center}
+/* payroll */
+#s-pay{display:flex;flex-direction:column;gap:12px;max-width:980px}
+#s-pay[hidden]{display:none}
+.py-cos{display:flex;flex-wrap:wrap;gap:8px}
+.py-chip{font:inherit;font-size:.9rem;border:1px solid var(--rule);background:var(--paper);color:var(--ink);border-radius:999px;padding:8px 14px;cursor:pointer;display:inline-flex;gap:8px;align-items:center}
+.py-chip[aria-pressed="true"]{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.py-chip small{opacity:.7;font-size:.75rem}
+.py-chip.add{border-style:dashed;color:var(--muted)}
+.py-add{display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:var(--paper);border:1px solid var(--rule);border-radius:14px;padding:12px}
+.py-add input,.py-f input,.py-f select,.py-f textarea{font:inherit;font-size:.92rem;border:1px solid var(--rule);border-radius:8px;background:var(--bg,transparent);color:var(--ink);padding:7px 9px;min-width:0}
+.py-add input{flex:1 1 160px}
+.py-btn{font:inherit;font-size:.88rem;border:1px solid var(--rule);background:var(--paper);color:var(--ink);border-radius:10px;padding:7px 14px;cursor:pointer}
+.py-btn.dark{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.py-btn:disabled{opacity:.45;cursor:default}
+.py-co{display:flex;flex-direction:column;gap:12px}
+.py-card{background:var(--paper);border:1px solid var(--rule);border-radius:14px;padding:14px 16px;min-width:0}
+.py-card h3{margin:0 0 4px;font-size:1.05rem;font-weight:600;color:var(--ink)}
+.py-card .sub{margin:0 0 10px;color:var(--muted);font-size:.84rem}
+.py-wait{background:var(--an-tot-bg);color:var(--an-tot-ink);border-radius:10px;padding:10px 12px;font-size:.88rem;margin:0 0 10px}
+.py-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px 14px}
+.py-f{display:flex;flex-direction:column;gap:4px;font-size:.8rem;color:var(--muted);min-width:0}
+.py-f .row{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.py-f .row > *{flex:1 1 70px}
+.py-f.wide{grid-column:1/-1}
+.py-f textarea{min-height:64px;resize:vertical}
+.py-acts{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}
+.py-acts .sp{flex:1}
+.py-tbl{overflow-x:auto;border:1px solid var(--rule);border-radius:10px;margin-top:8px}
+.py-tbl table{border-collapse:collapse;width:100%;font-size:.84rem;font-variant-numeric:tabular-nums}
+.py-tbl th,.py-tbl td{padding:6px 9px;border-bottom:1px solid var(--rule);text-align:start;white-space:nowrap}
+.py-tbl th{color:var(--muted);font-weight:500;background:var(--soft)}
+.py-tbl tr.dec td{background:var(--an-tot-bg);color:var(--an-tot-ink);font-weight:600}
+.py-tbl tr.tot td{font-weight:600}
+.py-emp summary{cursor:pointer;font-weight:600;color:var(--ink);padding:4px 0}
+.py-err{color:var(--ml-flag);font-size:.85rem}
 .lb-drop{display:flex;align-items:center;justify-content:center;gap:10px;border:1.5px dashed var(--rule);border-radius:12px;padding:14px;color:var(--muted);cursor:pointer;font-size:.88rem;text-align:center}
 .lb-drop:hover,.lb-drop.drag{border-color:var(--ink);color:var(--ink)}
 .lb-f{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;padding:9px 0;border-top:1px solid var(--rule);align-items:center}
@@ -1147,6 +1182,7 @@ a.ml-btn,a.ml-btn:visited{color:var(--ink);text-decoration:none}
     <button type="button" role="tab" id="m-files" aria-controls="s-files" aria-selected="false"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="M3 7.5A1.5 1.5 0 0 1 4.5 6h4.2l2 2h8.8A1.5 1.5 0 0 1 21 9.5v8A1.5 1.5 0 0 1 19.5 19h-15A1.5 1.5 0 0 1 3 17.5z"/></svg>קבצים</button>
     <button type="button" role="tab" id="m-mail" aria-controls="s-mail" aria-selected="false"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5.5" width="18" height="13" rx="2.5"/><path d="M3.5 7l8.5 6 8.5-6"/></svg>תיבת דואר</button>
     <button type="button" role="tab" id="m-an" aria-controls="s-an" aria-selected="false"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><circle cx="11" cy="14" r="2.6"/><path d="m13 16 2.2 2.2"/></svg>ניתוח</button>
+    <button type="button" role="tab" id="m-pay" aria-controls="s-pay" aria-selected="false"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18"/><path d="M7 15h3"/><path d="M8 6V4h8v2"/></svg>שכר</button>
     <button type="button" role="tab" id="m-lab" aria-controls="s-lab" aria-selected="false"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3h6M10 3v6l-5.5 9.5A1.7 1.7 0 0 0 6 21h12a1.7 1.7 0 0 0 1.5-2.5L14 9V3"/><path d="M7.5 15h9"/></svg>מעבדה</button>
   </nav>
 
@@ -1387,6 +1423,13 @@ a.ml-btn,a.ml-btn:visited{color:var(--ink);text-decoration:none}
     <div class="an-sum" id="anSum" hidden></div>
     <div class="an-cards" id="anCards"></div>
   </section>
+  <section class="section py" id="s-pay" role="tabpanel" aria-labelledby="m-pay" hidden>
+    <div class="an-head"><h2>שכר</h2><p class="hm-hint">לכל חברה אופן חישוב משלה. בוחרים חברה, מעלים את קובץ הנוכחות, ומהדק מפצל את השעות לפי הכללים שלה: רגילות, 125%, 150% ומנוחה, גם בשעות עשרוניות לתוכנת השכר. הקבצים נשארים במחשב שלך.</p></div>
+    <p class="lb-status" id="pyStatus" role="status" hidden></p>
+    <div class="py-cos" id="pyCos"></div>
+    <div class="py-add" id="pyAdd" hidden><input id="pyNewName" placeholder="שם החברה" autocomplete="off"><input id="pyNewId" placeholder="ח.פ (לא חובה)" inputmode="numeric" autocomplete="off"><button type="button" id="pyAddOk" class="py-btn dark">הוספה</button><button type="button" id="pyAddNo" class="py-btn">ביטול</button></div>
+    <div class="py-co" id="pyCo" hidden></div>
+  </section>
   <section class="section lb" id="s-lab" role="tabpanel" aria-labelledby="m-lab" hidden>
     <div class="lb-top"><h2>מעבדה</h2><p class="lb-sub" id="lbSub">נותנים עבודה לעובד, והוא עונה בבדיקה הקרובה.</p></div>
     <p class="lb-status" id="lbStatus" role="status" hidden></p>
@@ -1524,7 +1567,7 @@ a.ml-btn,a.ml-btn:visited{color:var(--ink);text-decoration:none}
     <span>יש גרסה חדשה של מהדק.</span>
     <button type="button" onclick="location.reload()">רענון</button>
   </div>
-  <footer class="ver"><svg viewBox="0 0 40 20" width="30" height="15" aria-hidden="true" class="mini-stapler"><path d="M3 16.5h33" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M4 12.5V10a4 4 0 0 1 4-4h22a5 5 0 0 1 5 5v1.5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg><span class="stamp">מהדק · גרסה 9.4 · עודכן 19.11.2026</span></footer>
+  <footer class="ver"><svg viewBox="0 0 40 20" width="30" height="15" aria-hidden="true" class="mini-stapler"><path d="M3 16.5h33" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M4 12.5V10a4 4 0 0 1 4-4h22a5 5 0 0 1 5 5v1.5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg><span class="stamp">מהדק · גרסה 9.5 · עודכן 19.11.2026</span></footer>
 </div>
 
 <script>
@@ -1867,8 +1910,8 @@ window.__nf=normalizeFile;
   /* Tabs */
   let lastFiles='join';
   function show(t){
-    const sec=(!t||t==='home')?'home':t==='tasks'?'tasks':t==='mail'?'mail':t==='lab'?'lab':t==='an'?'an':'files';
-    ['home','files','tasks','mail','an','lab'].forEach(k=>{$('s-'+k).hidden=k!==sec;$('m-'+k).setAttribute('aria-selected',String(k===sec));});
+    const sec=(!t||t==='home')?'home':t==='tasks'?'tasks':t==='mail'?'mail':t==='lab'?'lab':t==='an'?'an':t==='pay'?'pay':'files';
+    ['home','files','tasks','mail','an','pay','lab'].forEach(k=>{$('s-'+k).hidden=k!==sec;$('m-'+k).setAttribute('aria-selected',String(k===sec));});
     if(sec!=='files'){ document.body.dataset.tab=sec; ['merge','convert','edit','sign'].forEach(k=>{$('p-'+k).hidden=true;}); return; }
     const key=t==='files'||t==='convert'?'convert':t==='pages'?'edit':t==='sign'?'sign':'merge';
     lastFiles=t&&key!=='merge'?t:'join';
@@ -1880,6 +1923,7 @@ window.__nf=normalizeFile;
   $('m-tasks').addEventListener('click',()=>{location.hash='tasks';show('tasks');});
   $('m-mail').addEventListener('click',()=>{location.hash='mail';show('mail');});
   $('m-an').addEventListener('click',()=>{location.hash='an';show('an');});
+  $('m-pay').addEventListener('click',()=>{location.hash='pay';show('pay'); if(window.__mhPay) window.__mhPay.open();});
   $('m-lab').addEventListener('click',()=>{location.hash='lab';show('lab'); if(window.__mhLab) window.__mhLab.load(true);});
   $('t-merge').addEventListener('click',()=>{location.hash='join';show('join');});
   $('t-convert').addEventListener('click',()=>{location.hash='files';show('files');});
@@ -4536,6 +4580,242 @@ window.__nf=normalizeFile;
     (async()=>{ for(const d of docs.filter(x=>x.busy&&!x.started)){ d.started=true; await analyze(d); } })();
   }
   window.__mhAn={add:addFiles,addPrepared,docs:()=>docs};
+})();
+</script>
+<script>
+(function(){
+  /* ---- payroll engine: splits every shift minute by minute into regular / 125% / 150% / rest by the company's own rules ---- */
+  const PAY_DEFAULT={daily:'',ot125:2,fri:'',restOn:false,restFrom:{d:5,t:'16:00'},restTo:{d:6,t:'23:59'},restKind:'pct',restVal:150,breakMin:'',breakAfter:'',notes:''};
+  const PAY_PRESETS={
+    a:{daily:9,ot125:2,fri:'16:00',restOn:true,restFrom:{d:6,t:'10:00'},restTo:{d:6,t:'23:59'},restKind:'fixed',restVal:48},
+    b:{daily:'',ot125:2,fri:'',restOn:true,restFrom:{d:5,t:'10:00'},restTo:{d:6,t:'22:00'},restKind:'pct',restVal:150}
+  };
+  const tmin=s=>{ const m=/^(\d{1,2}):(\d{2})/.exec(String(s||'')); return m?(+m[1])*60+(+m[2]):null; };
+  function payShift(date,inM,outM,R,st){
+    /* date: Date at local midnight of the shift start; inM/outM minutes from that midnight (outM may pass 1440) */
+    const r={reg:0,ot125:0,ot150:0,rest:0,total:0};
+    if(!(outM>inM)) return r;
+    const dow0=date.getDay(), daily=+R.daily>0?Math.round(+R.daily*60):Infinity, t125=Math.max(0,Math.round((+R.ot125||0)*60));
+    const fri=tmin(R.fri);
+    let rf=null,rt=null; if(R.restOn){ const a=tmin(R.restFrom&&R.restFrom.t), b=tmin(R.restTo&&R.restTo.t); if(a!=null&&b!=null){ rf=(+R.restFrom.d)*1440+a; rt=(+R.restTo.d)*1440+b+(R.restTo.t==='23:59'?1:0); } }
+    const inRest=wm=>rf==null?false:(rf<=rt?(wm>=rf&&wm<rt):(wm>=rf||wm<rt));
+    st=st||{worked:0,ot:0}; let worked=st.worked, ot=st.ot;
+    for(let m=inM;m<outM;m++){
+      const day=(dow0+Math.floor(m/1440))%7, tod=((m%1440)+1440)%1440, wm=day*1440+tod;
+      r.total++;
+      if(inRest(wm)){ r.rest++; continue; }
+      let over;
+      if(day===5&&fri!=null) over=tod>=fri;
+      else over=worked>=daily;
+      if(over){ if(ot<t125) r.ot125++; else r.ot150++; ot++; }
+      else { r.reg++; worked++; }
+    }
+    st.worked=worked; st.ot=ot;
+    const br=+R.breakMin>0?Math.round(+R.breakMin):0, after=+R.breakAfter>0?(+R.breakAfter)*60:0;
+    if(br&&r.total>=after){ let left=br; for(const k of ['reg','ot125','ot150','rest']){ const c=Math.min(left,r[k]); r[k]-=c; left-=c; if(!left) break; } r.total=Math.max(0,r.total-br); }
+    return r;
+  }
+  const hm=min=>{ const s=min<0?'-':''; min=Math.abs(Math.round(min)); return s+Math.floor(min/60)+':'+String(min%60).padStart(2,'0'); };
+  const dec=min=>Math.round(min/60*100)/100;
+
+  /* ---- attendance files: find date / in / out columns in every sheet ---- */
+  const RX={date:/תאריך|date|יום\s*בחודש/i,inn:/כניס|^in\b|entry|check.?in|התחלה/i,out:/יציא|^out\b|exit|check.?out|סיום/i,name:/^(שם|שם עובד|עובד|employee|name)/i};
+  function cellDate(v){
+    if(v instanceof Date&&!isNaN(v)) return new Date(v.getFullYear(),v.getMonth(),v.getDate());
+    if(typeof v==='number'&&v>20000&&v<80000){ const d=new Date(Math.round((v-25569)*864e5)); return new Date(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate()); }
+    const m=/(\d{1,2})[./-](\d{1,2})[./-](\d{2,4})/.exec(String(v||'')); if(m){ let y=+m[3]; if(y<100) y+=2000; return new Date(y,+m[2]-1,+m[1]); }
+    const n=/(\d{4})-(\d{2})-(\d{2})/.exec(String(v||'')); if(n) return new Date(+n[1],+n[2]-1,+n[3]);
+    return null;
+  }
+  function cellTime(v){
+    if(v instanceof Date&&!isNaN(v)) return v.getHours()*60+v.getMinutes();
+    if(typeof v==='number'){ const f=v%1; if(v>=0&&v<1||v>20000) return Math.round(f*1440)%1440; return null; }
+    const m=/(\d{1,2}):(\d{2})/.exec(String(v||'')); return m?(+m[1])*60+(+m[2]):null;
+  }
+  function readSheet(name,aoa){
+    let hi=-1,cols=null;
+    for(let i=0;i<Math.min(aoa.length,40);i++){
+      const row=(aoa[i]||[]).map(x=>String(x==null?'':x).trim());
+      const d=row.findIndex(x=>RX.date.test(x)), ins=[],outs=[]; row.forEach((x,j)=>{ if(RX.inn.test(x)) ins.push(j); else if(RX.out.test(x)) outs.push(j); });
+      if(d>=0&&ins.length&&outs.length){ hi=i; cols={d,ins,outs,name:row.findIndex(x=>RX.name.test(x))}; break; }
+    }
+    if(hi<0) return {sheet:name,error:'לא מצאתי עמודות תאריך, כניסה ויציאה'};
+    let title=''; for(let i=0;i<hi;i++){ const t=(aoa[i]||[]).map(x=>String(x==null?'':x).trim()).filter(Boolean).join(' '); const m=/(?:שם(?:\s*העובד)?|עובד)\s*[:：]?\s*([^\d:|]{2,40})/.exec(t); if(m){ title=m[1].trim(); break; } }
+    const people=new Map();
+    for(let i=hi+1;i<aoa.length;i++){
+      const row=aoa[i]||[]; const date=cellDate(row[cols.d]); if(!date) continue;
+      const who=(cols.name>=0&&String(row[cols.name]||'').trim())||title||name;
+      const shifts=[]; cols.ins.forEach((c,k)=>{ const a=cellTime(row[c]), b=cellTime(row[cols.outs[k]!=null?cols.outs[k]:cols.outs[cols.outs.length-1]]); if(a!=null&&b!=null){ shifts.push({inM:a,outM:b<=a?b+1440:b}); } });
+      if(!shifts.length) continue;
+      if(!people.has(who)) people.set(who,[]);
+      shifts.forEach(s=>people.get(who).push({date,...s}));
+    }
+    return {sheet:name,people:[...people].map(([who,rows])=>({who,rows}))};
+  }
+  function payPerson(rows,R){
+    const days=new Map(); const sum={reg:0,ot125:0,ot150:0,rest:0,total:0};
+    rows.sort((a,b)=>a.date-b.date||a.inM-b.inM).forEach(s=>{ const k=s.date.toDateString();
+      if(!days.has(k)) days.set(k,{date:s.date,shifts:[],reg:0,ot125:0,ot150:0,rest:0,total:0,st:{worked:0,ot:0}}); const d=days.get(k); const r=payShift(s.date,s.inM,s.outM,R,d.st); d.shifts.push(s);
+      for(const x in sum){ d[x]+=r[x]; sum[x]+=r[x]; } });
+    return {days:[...days.values()],sum};
+  }
+
+  /* ---- the station: companies live in this browser and, with the owner's key, in the private repo (team/payroll-companies.json) ---- */
+  const $=id=>document.getElementById(id);
+  const el=(t,c,x)=>{ const e=document.createElement(t); if(c) e.className=c; if(x!=null) e.textContent=x; return e; };
+  const LS='mahdek.pay.v1', REPO='fouadrhail/mahdek-mail', FILE='team/payroll-companies.json';
+  const tok=()=>{ try{ return localStorage.getItem('mahdek.mail.token')||''; }catch(_){ return ''; } };
+  const api=()=>`https://api.github.com/repos/${REPO}/contents/${FILE}`;
+  const H=()=>({Authorization:'Bearer '+tok(),Accept:'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'});
+  const DAYS=['ראשון','שני','שלישי','רביעי','חמישי','שישי','שבת'];
+  let cos=[], cur=null, sha=null, loaded=false, results=null;
+  const load=()=>{ try{ const j=JSON.parse(localStorage.getItem(LS)||'{}'); cos=Array.isArray(j.companies)?j.companies:[]; cur=j.cur||null; }catch(_){ cos=[]; } };
+  const saveLocal=()=>{ try{ localStorage.setItem(LS,JSON.stringify({companies:cos,cur})); }catch(_){} };
+  function status(t,bad){ const s=$('pyStatus'); s.hidden=!t; s.textContent=t||''; s.classList.toggle('bad',!!bad); }
+  const dec64=b=>new TextDecoder().decode(Uint8Array.from(atob(b.replace(/\n/g,'')),c=>c.charCodeAt(0)));
+  const enc64=s=>{ const u=new TextEncoder().encode(s); let b=''; for(let i=0;i<u.length;i+=0x8000) b+=String.fromCharCode(...u.subarray(i,i+0x8000)); return btoa(b); };
+  async function pull(){
+    if(!tok()) return;
+    try{ const r=await fetch(api(),{headers:H(),cache:'no-store'}); if(r.status===404){ sha=null; return; } if(!r.ok) return;
+      const j=await r.json(); sha=j.sha; const remote=(JSON.parse(dec64(j.content)).companies)||[];
+      const byId=new Map(cos.map(c=>[c.id,c]));
+      remote.forEach(c=>{ const l=byId.get(c.id); if(!l||String(c.updated||'')>String(l.updated||'')) byId.set(c.id,c); });
+      cos=[...byId.values()]; saveLocal();
+    }catch(_){}
+  }
+  let pushT=0;
+  function push(){ clearTimeout(pushT); pushT=setTimeout(async()=>{
+    if(!tok()) return;
+    for(let i=0;i<2;i++){
+      try{ const body={app:'mahdek',kind:'payroll-companies',v:1,updated:new Date().toISOString(),companies:cos};
+        const r=await fetch(api(),{method:'PUT',headers:{...H(),'Content-Type':'application/json'},body:JSON.stringify({message:'שכר – אופן חישוב',content:enc64(JSON.stringify(body,null,1)),...(sha?{sha}:{})})});
+        if(r.ok){ sha=(await r.json()).content.sha; status(''); return; }
+        if(r.status===409||r.status===422){ await pull(); continue; }
+        if(r.status===403||r.status===404){ status('נשמר במחשב הזה. כדי שיישמר גם במאגר הפרטי (ועומר יראה אותו), המפתח צריך הרשאת כתיבה.'); return; }
+      }catch(_){ status('נשמר במחשב הזה. השמירה במאגר הפרטי תנסה שוב בשינוי הבא.'); return; }
+    }
+  },700); }
+  function touch(c){ c.updated=new Date().toISOString(); saveLocal(); push(); }
+  const company=()=>cos.find(c=>c.id===cur)||null;
+
+  function drawCos(){
+    const box=$('pyCos'); box.textContent='';
+    cos.forEach(c=>{ const b=el('button','py-chip'); b.type='button'; b.setAttribute('aria-pressed',String(c.id===cur));
+      b.appendChild(document.createTextNode(c.name)); if(!c.rules) b.appendChild(el('small',null,'ממתין לאופן חישוב'));
+      b.onclick=()=>{ cur=c.id; results=null; saveLocal(); drawCos(); drawCo(); }; box.appendChild(b); });
+    const a=el('button','py-chip add','+ חברה חדשה'); a.type='button'; a.onclick=()=>{ $('pyAdd').hidden=false; $('pyNewName').focus(); }; box.appendChild(a);
+  }
+  function field(label,node,wide){ const f=el('label','py-f'+(wide?' wide':'')); f.appendChild(el('span',null,label)); f.appendChild(node); return f; }
+  function inp(val,ph,type){ const i=el('input'); i.value=val==null?'':val; if(ph) i.placeholder=ph; if(type) i.type=type; return i; }
+  function daySel(v){ const s=el('select'); DAYS.forEach((d,i)=>{ const o=el('option',null,d); o.value=i; if(+v===i) o.selected=true; s.appendChild(o); }); return s; }
+  function drawCo(){
+    const box=$('pyCo'); box.textContent=''; const c=company(); box.hidden=!c; if(!c) return;
+    const R={...PAY_DEFAULT,...(c.rules||{})};
+    /* rules card */
+    const k=el('div','py-card'); k.appendChild(el('h3',null,c.name)); k.appendChild(el('p','sub',(c.hp?'ח.פ '+c.hp+' · ':'')+'אופן החישוב של החברה. כל שינוי נשמר מיד.'));
+    if(!c.rules) k.appendChild(el('p','py-wait','לחברה הזו עוד לא הוגדר אופן חישוב. ממלאים את הכללים כאן, או בוחרים שיטה מוכנה ומתאימים.'));
+    const g=el('div','py-grid');
+    const pre=el('select'); [['','שיטה מוכנה…'],['a','שיטה א׳: 9 שעות ביום, שישי עד 16:00, שבת מ־10:00 בתעריף קבוע'],['b','שיטה ב׳: שישי 10:00 עד שבת 22:00 ב־150%']].forEach(([v,t])=>{ const o=el('option',null,t); o.value=v; pre.appendChild(o); });
+    pre.onchange=()=>{ if(!pre.value) return; c.rules={...PAY_DEFAULT,...(c.rules||{}),...PAY_PRESETS[pre.value]}; touch(c); drawCos(); drawCo(); };
+    g.appendChild(field('התחלה מהירה',pre,true));
+    const daily=inp(R.daily,'ריק = בלי שעות נוספות','number'); daily.step='0.1'; daily.min='0';
+    g.appendChild(field('שעות רגילות ביום (א׳–ה׳)',daily));
+    const o125=inp(R.ot125,'2','number'); o125.step='0.5'; o125.min='0'; g.appendChild(field('שעות נוספות ב־125% (השעות הראשונות, השאר 150%)',o125));
+    const fri=inp(R.fri,'ריק = כמו יום רגיל','time'); g.appendChild(field('שישי: רגיל עד השעה (אחריה נוספות)',fri));
+    const ron=el('select'); [['0','בלי חלון מנוחה'],['1','יש חלון מנוחה / שבת']].forEach(([v,t])=>{ const o=el('option',null,t); o.value=v; if((R.restOn?'1':'0')===v) o.selected=true; ron.appendChild(o); });
+    g.appendChild(field('שבת ומנוחה',ron));
+    const fd=daySel(R.restFrom.d), ft=inp(R.restFrom.t,'','time'), td=daySel(R.restTo.d), tt=inp(R.restTo.t,'','time');
+    const w1=el('div','row'); w1.append(fd,ft); const w2=el('div','row'); w2.append(td,tt);
+    const rf=field('מנוחה מ־',w1), rt=field('עד',w2);
+    const kind=el('select'); [['pct','אחוז מהשכר'],['fixed','סכום קבוע לשעה (₪)']].forEach(([v,t])=>{ const o=el('option',null,t); o.value=v; if(R.restKind===v) o.selected=true; kind.appendChild(o); });
+    const val=inp(R.restVal,'','number'); val.step='0.5'; val.min='0'; const w3=el('div','row'); w3.append(kind,val); const rk=field('תמחור שעות המנוחה',w3);
+    g.append(rf,rt,rk);
+    const brk=inp(R.breakMin,'ריק = בלי','number'), aft=inp(R.breakAfter,'שעות','number'); aft.step='0.5'; const w4=el('div','row'); w4.append(brk,aft);
+    g.appendChild(field('הפסקה: דקות לניכוי · במשמרת של לפחות',w4));
+    const notes=el('textarea'); notes.value=R.notes||''; notes.placeholder='כללים מיוחדים של החברה שאין להם שדה כאן: חגים, נסיעות, עובד מסוים, עיגול שעות…';
+    g.appendChild(field('הערות לאופן החישוב',notes,true));
+    k.appendChild(g);
+    const showRest=()=>{ const on=ron.value==='1'; rf.hidden=rt.hidden=rk.hidden=!on; }; showRest();
+    const save=()=>{ c.rules={daily:daily.value===''?'':+daily.value,ot125:o125.value===''?0:+o125.value,fri:fri.value,restOn:ron.value==='1',restFrom:{d:+fd.value,t:ft.value||'00:00'},restTo:{d:+td.value,t:tt.value||'23:59'},restKind:kind.value,restVal:+val.value||0,breakMin:brk.value===''?'':+brk.value,breakAfter:aft.value===''?'':+aft.value,notes:notes.value};
+      touch(c); drawCos(); showRest(); if(results) calc(); };
+    [daily,o125,fri,ron,fd,ft,td,tt,kind,val,brk,aft].forEach(x=>x.addEventListener('change',save)); notes.addEventListener('change',save);
+    const acts=el('div','py-acts'); acts.appendChild(el('span','sp'));
+    const del=el('button','py-btn','מחיקת החברה'); del.type='button'; let armed=false;
+    del.onclick=()=>{ if(!armed){ armed=true; del.textContent='ללחוץ שוב כדי למחוק'; setTimeout(()=>{ armed=false; del.textContent='מחיקת החברה'; },4000); return; }
+      cos=cos.filter(x=>x!==c); cur=cos[0]?cos[0].id:null; results=null; saveLocal(); push(); drawCos(); drawCo(); };
+    acts.appendChild(del); k.appendChild(acts); box.appendChild(k);
+    /* attendance card */
+    const a=el('div','py-card'); a.appendChild(el('h3',null,'קובץ נוכחות'));
+    a.appendChild(el('p','sub','Excel או CSV עם תאריך, כניסה ויציאה. כמה עובדים בקובץ (גיליון לכל עובד או עמודת שם) – מהדק מפריד ביניהם.'));
+    const drop=el('label','lb-drop'); const fi=el('input'); fi.type='file'; fi.accept='.xlsx,.xls,.csv'; fi.multiple=true; fi.hidden=true; drop.appendChild(fi);
+    drop.appendChild(el('span',null,c.rules?'גוררים לכאן קובץ נוכחות או לוחצים לבחירה':'קודם מגדירים אופן חישוב, ואז מעלים קובץ'));
+    if(!c.rules){ drop.style.pointerEvents='none'; drop.style.opacity='.5'; }
+    fi.onchange=()=>{ if(fi.files.length) readFiles([...fi.files]); fi.value=''; };
+    drop.addEventListener('dragover',e=>{ e.preventDefault(); drop.classList.add('drag'); }); drop.addEventListener('dragleave',()=>drop.classList.remove('drag'));
+    drop.addEventListener('drop',e=>{ e.preventDefault(); drop.classList.remove('drag'); if(c.rules&&e.dataTransfer.files.length) readFiles([...e.dataTransfer.files]); });
+    a.appendChild(drop); const out=el('div'); out.id='pyOut'; a.appendChild(out); box.appendChild(a);
+    if(results) calc();
+  }
+  async function readFiles(files){
+    const out=$('pyOut'); out.textContent='קורא את הקובץ…';
+    try{ await window.__mhNeed('xlsx'); }catch(_){ out.textContent='לא הצלחתי לטעון את קורא האקסל. בדוק חיבור לאינטרנט ונסה שוב.'; return; }
+    const sheets=[];
+    for(const f of files){ try{ const wb=XLSX.read(new Uint8Array(await f.arrayBuffer()),{type:'array',cellDates:true});
+        wb.SheetNames.forEach(n=>{ const aoa=XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,raw:true,defval:null}); const r=readSheet(n,aoa); r.file=f.name; sheets.push(r); }); }
+      catch(_){ sheets.push({file:f.name,sheet:'',error:'לא הצלחתי לפתוח את הקובץ'}); } }
+    results={sheets}; calc();
+  }
+  function calc(){
+    const c=company(); if(!c||!results) return; const R={...PAY_DEFAULT,...(c.rules||{})};
+    results.people=[]; results.sheets.forEach(s=>(s.people||[]).forEach(p=>{ const r=payPerson(p.rows.slice(),R); results.people.push({who:p.who,file:s.file,...r}); }));
+    drawResults();
+  }
+  const fmtD=d=>String(d.getDate()).padStart(2,'0')+'.'+String(d.getMonth()+1).padStart(2,'0')+'.'+d.getFullYear();
+  const fmtT=m=>{ m=((m%1440)+1440)%1440; return String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0'); };
+  function restLabel(R){ return R.restKind==='fixed'?'מנוחה ('+R.restVal+' ₪)':'מנוחה '+R.restVal+'%'; }
+  function cols(R){ const c=[['reg','רגילות 100%'],['ot125','נוספות 125%'],['ot150','נוספות 150%']]; if(R.restOn) c.push(['rest',restLabel(R)]); c.push(['total','סה״כ']); return c; }
+  function drawResults(){
+    const out=$('pyOut'); if(!out) return; out.textContent=''; const c=company(); const R={...PAY_DEFAULT,...(c.rules||{})}; const C=cols(R);
+    results.sheets.filter(s=>s.error).forEach(s=>out.appendChild(el('p','py-err',(s.file||'')+(s.sheet?' · '+s.sheet:'')+': '+s.error)));
+    if(!results.people.length){ if(!out.childNodes.length) out.appendChild(el('p','py-err','לא נמצאו משמרות בקובץ.')); return; }
+    /* summary table */
+    const wrap=el('div','py-tbl'), t=el('table'), hr=el('tr'); ['עובד','ימים',...C.map(x=>x[1])].forEach(x=>hr.appendChild(el('th',null,x))); t.appendChild(hr);
+    results.people.forEach(p=>{ const tr=el('tr'); tr.appendChild(el('td',null,p.who)); tr.appendChild(el('td',null,String(p.days.length))); C.forEach(([k])=>tr.appendChild(el('td',null,hm(p.sum[k])))); t.appendChild(tr);
+      const tr2=el('tr','dec'); tr2.appendChild(el('td',null,'עשרוני')); tr2.appendChild(el('td',null,'')); C.forEach(([k])=>tr2.appendChild(el('td',null,dec(p.sum[k]).toFixed(2)))); t.appendChild(tr2); });
+    wrap.appendChild(t); out.appendChild(wrap);
+    if(R.restOn&&R.restKind==='fixed'){ const tot=results.people.reduce((a,p)=>a+p.sum.rest,0); out.appendChild(el('p','sub','שעות המנוחה לפי '+R.restVal+' ₪ לשעה: '+(dec(tot)*R.restVal).toLocaleString('he-IL',{minimumFractionDigits:2,maximumFractionDigits:2})+' ₪ לכל העובדים יחד.')); }
+    const acts=el('div','py-acts'); const x=el('button','py-btn dark','ייצוא לאקסל'); x.type='button'; x.onclick=exportX; acts.appendChild(x); out.appendChild(acts);
+    /* per employee detail */
+    results.people.forEach(p=>{ const d=el('details','py-emp'); d.appendChild(el('summary',null,p.who+' · פירוט יומי'));
+      const w=el('div','py-tbl'), tb=el('table'), h2=el('tr'); ['תאריך','יום','כניסה','יציאה',...C.map(x=>x[1])].forEach(x=>h2.appendChild(el('th',null,x))); tb.appendChild(h2);
+      p.days.forEach(day=>{ const tr=el('tr'); tr.appendChild(el('td',null,fmtD(day.date))); tr.appendChild(el('td',null,DAYS[day.date.getDay()]));
+        tr.appendChild(el('td',null,day.shifts.map(s=>fmtT(s.inM)).join(' / '))); tr.appendChild(el('td',null,day.shifts.map(s=>fmtT(s.outM)).join(' / ')));
+        C.forEach(([k])=>tr.appendChild(el('td',null,day[k]?hm(day[k]):'–'))); tb.appendChild(tr); });
+      const ft=el('tr','tot'); ft.appendChild(el('td',null,'סה״כ')); ft.append(el('td'),el('td'),el('td')); C.forEach(([k])=>ft.appendChild(el('td',null,hm(p.sum[k])))); tb.appendChild(ft);
+      const fd=el('tr','dec'); fd.appendChild(el('td',null,'עשרוני')); fd.append(el('td'),el('td'),el('td')); C.forEach(([k])=>fd.appendChild(el('td',null,dec(p.sum[k]).toFixed(2)))); tb.appendChild(fd);
+      w.appendChild(tb); d.appendChild(w); out.appendChild(d); });
+  }
+  function exportX(){
+    const c=company(); const R={...PAY_DEFAULT,...(c.rules||{})}; const C=cols(R); const wb=XLSX.utils.book_new();
+    const sum=[['עובד','ימים',...C.map(x=>x[1]+' (ש:ד)'),...C.map(x=>x[1]+' (עשרוני)')]];
+    results.people.forEach(p=>sum.push([p.who,p.days.length,...C.map(([k])=>hm(p.sum[k])),...C.map(([k])=>dec(p.sum[k]))]));
+    const ws=XLSX.utils.aoa_to_sheet(sum); ws['!views']=[{RTL:true}]; XLSX.utils.book_append_sheet(wb,ws,'סיכום');
+    const used=new Set(['סיכום']);
+    results.people.forEach(p=>{ const rows=[['תאריך','יום','כניסה','יציאה',...C.map(x=>x[1])]];
+      p.days.forEach(day=>rows.push([fmtD(day.date),DAYS[day.date.getDay()],day.shifts.map(s=>fmtT(s.inM)).join(' / '),day.shifts.map(s=>fmtT(s.outM)).join(' / '),...C.map(([k])=>hm(day[k]))]));
+      rows.push(['סה״כ','','','',...C.map(([k])=>hm(p.sum[k]))]); rows.push(['עשרוני','','','',...C.map(([k])=>dec(p.sum[k]))]);
+      let n=String(p.who).replace(/[\\\/?*\[\]:]/g,' ').slice(0,28)||'עובד'; let i=2; while(used.has(n)) n=n.slice(0,25)+' '+(i++); used.add(n);
+      const s=XLSX.utils.aoa_to_sheet(rows); s['!views']=[{RTL:true}]; XLSX.utils.book_append_sheet(wb,s,n); });
+    XLSX.writeFile(wb,'שכר – '+c.name+'.xlsx');
+  }
+  $('pyAddOk').onclick=()=>{ const n=$('pyNewName').value.trim(); if(!n){ $('pyNewName').focus(); return; }
+    const c={id:'c'+Date.now().toString(36),name:n,hp:$('pyNewId').value.replace(/\D/g,''),rules:null,created:new Date().toISOString()}; cos.push(c); cur=c.id; results=null;
+    $('pyNewName').value=''; $('pyNewId').value=''; $('pyAdd').hidden=true; touch(c); drawCos(); drawCo(); };
+  $('pyAddNo').onclick=()=>{ $('pyAdd').hidden=true; };
+  $('pyNewName').addEventListener('keydown',e=>{ if(e.key==='Enter') $('pyAddOk').click(); });
+  async function open(){ if(!loaded){ load(); loaded=true; } if(!cur&&cos[0]) cur=cos[0].id; drawCos(); drawCo(); await pull(); if(!cur&&cos[0]) cur=cos[0].id; drawCos(); if(!results) drawCo(); }
+  window.__mhPay={open,engine:{payShift,payPerson,readSheet}};
+  if(location.hash==='#pay') open();
 })();
 </script>
 <script>
