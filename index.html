@@ -1569,7 +1569,7 @@ a.ml-btn,a.ml-btn:visited{color:var(--ink);text-decoration:none}
     <span>יש גרסה חדשה של מהדק.</span>
     <button type="button" onclick="location.reload()">רענון</button>
   </div>
-  <footer class="ver"><svg viewBox="0 0 40 20" width="30" height="15" aria-hidden="true" class="mini-stapler"><path d="M3 16.5h33" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M4 12.5V10a4 4 0 0 1 4-4h22a5 5 0 0 1 5 5v1.5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg><span class="stamp">מהדק · גרסה 9.6 · עודכן 19.11.2026</span></footer>
+  <footer class="ver"><svg viewBox="0 0 40 20" width="30" height="15" aria-hidden="true" class="mini-stapler"><path d="M3 16.5h33" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M4 12.5V10a4 4 0 0 1 4-4h22a5 5 0 0 1 5 5v1.5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg><span class="stamp">מהדק · גרסה 9.7 · עודכן 19.11.2026</span></footer>
 </div>
 
 <script>
@@ -4639,10 +4639,17 @@ window.__nf=normalizeFile;
     for(let i=0;i<Math.min(aoa.length,40);i++){
       const row=(aoa[i]||[]).map(x=>String(x==null?'':x).trim());
       const d=row.findIndex(x=>RX.date.test(x)), ins=[],outs=[]; row.forEach((x,j)=>{ if(RX.inn.test(x)) ins.push(j); else if(RX.out.test(x)) outs.push(j); });
-      if(d>=0&&ins.length&&outs.length){ hi=i; cols={d,ins,outs,name:row.findIndex(x=>RX.name.test(x))}; break; }
+      if(d>=0&&ins.length&&outs.length){ hi=i; cols={d,ins,outs,name:row.findIndex(x=>RX.name.test(x))};
+        /* many attendance systems already split the hours: take those columns too (not the "תיאור …" text columns) */
+        const hd=(re)=>row.findIndex(x=>re.test(x)&&!/תיאור|description/i.test(x));
+        const more=[]; row.forEach((x,j)=>{ if(/(175|200|225|250)\s*%/.test(x)&&!/תיאור/.test(x)) more.push(j); });
+        const sp={reg:hd(/רגילות|100\s*%/),ot125:hd(/125\s*%/),ot150:hd(/150\s*%/),more};
+        if(sp.reg>=0&&sp.ot125>=0&&sp.ot150>=0) cols.sp=sp; break; }
     }
     if(hi<0) return {sheet:name,error:'לא מצאתי עמודות תאריך, כניסה ויציאה'};
-    let title=''; for(let i=0;i<hi;i++){ const t=(aoa[i]||[]).map(x=>String(x==null?'':x).trim()).filter(Boolean).join(' '); const m=/(?:שם(?:\s*העובד)?|עובד)\s*[:：]?\s*([^\d:|]{2,40})/.exec(t); if(m){ title=m[1].trim(); break; } }
+    let title=''; for(let i=0;i<hi;i++){ const t=(aoa[i]||[]).map(x=>String(x==null?'':x).trim()).filter(Boolean).join(' '); const m=/(?:שם(?:\s*העובד)?|לעובד|עובד)\s*[:：]?\s*([^\d:|\-–]{2,40})/.exec(t); if(m){ title=m[1].trim(); break; } }
+    const hrs=v=>{ if(typeof v==='number') return Math.round(v*60); const m=/^(\d+):(\d{2})$/.exec(String(v||'').trim()); if(m) return (+m[1])*60+(+m[2]); const n=parseFloat(String(v||'').replace(',','.')); return isNaN(n)?0:Math.round(n*60); };
+    let splitNote=''; for(let i=hi+1;i<aoa.length;i++){ const t=String((aoa[i]||[])[0]||''); if(/שעות\s*100%.*125%/.test(t)){ splitNote=t.replace(/\s+/g,' ').trim(); break; } }
     const people=new Map();
     for(let i=hi+1;i<aoa.length;i++){
       const row=aoa[i]||[]; const date=cellDate(row[cols.d]); if(!date) continue;
@@ -4650,14 +4657,17 @@ window.__nf=normalizeFile;
       const shifts=[]; cols.ins.forEach((c,k)=>{ const a=cellTime(row[c]), b=cellTime(row[cols.outs[k]!=null?cols.outs[k]:cols.outs[cols.outs.length-1]]); if(a!=null&&b!=null){ shifts.push({inM:a,outM:b<=a?b+1440:b}); } });
       if(!shifts.length) continue;
       if(!people.has(who)) people.set(who,[]);
+      if(cols.sp){ const sp=cols.sp; shifts[0].split={reg:hrs(row[sp.reg]),ot125:hrs(row[sp.ot125]),ot150:hrs(row[sp.ot150]),more:sp.more.reduce((a,j)=>a+hrs(row[j]),0)}; }
       shifts.forEach(s=>people.get(who).push({date,...s}));
     }
-    return {sheet:name,people:[...people].map(([who,rows])=>({who,rows}))};
+    return {sheet:name,people:[...people].map(([who,rows])=>({who,rows})),hasSplit:!!cols.sp,splitNote};
   }
   function payPerson(rows,R){
     const days=new Map(); const sum={reg:0,ot125:0,ot150:0,rest:0,total:0};
     rows.sort((a,b)=>a.date-b.date||a.inM-b.inM).forEach(s=>{ const k=s.date.toDateString();
-      if(!days.has(k)) days.set(k,{date:s.date,shifts:[],reg:0,ot125:0,ot150:0,rest:0,total:0,st:{worked:0,ot:0}}); const d=days.get(k); const r=payShift(s.date,s.inM,s.outM,R,d.st); d.shifts.push(s);
+      if(!days.has(k)) days.set(k,{date:s.date,shifts:[],reg:0,ot125:0,ot150:0,rest:0,total:0,st:{worked:0,ot:0}}); const d=days.get(k); d.shifts.push(s);
+      let r; if(R.mode==='file'){ const x=s.split||{reg:0,ot125:0,ot150:0,more:0}; r={reg:x.reg,ot125:x.ot125,ot150:x.ot150+x.more,rest:0,total:x.reg+x.ot125+x.ot150+x.more}; }
+      else r=payShift(s.date,s.inM,s.outM,R,d.st);
       for(const x in sum){ d[x]+=r[x]; sum[x]+=r[x]; } });
     return {days:[...days.values()],sum};
   }
@@ -4713,6 +4723,8 @@ window.__nf=normalizeFile;
   /* the rules form, used for a company and for an employee who is calculated differently */
   function rulesForm(R0,onSave,withPreset){
     const R={...PAY_DEFAULT,...(R0||{})}; const g=el('div','py-grid');
+    const mode=el('select'); [['rules','לפי הכללים שכאן'],['file','לפי החלוקה שכבר יש בדוח הנוכחות']].forEach(([v,t])=>{ const o=el('option',null,t); o.value=v; if((R.mode||'rules')===v) o.selected=true; mode.appendChild(o); });
+    g.appendChild(field('חלוקת השעות ל־100% / 125% / 150%',mode,true));
     if(withPreset){ const pre=el('select'); [['','שיטה מוכנה…'],['a','שיטה א׳: 9 שעות ביום, שישי עד 16:00, שבת מ־10:00 בתעריף קבוע'],['b','שיטה ב׳: שישי 10:00 עד שבת 22:00 ב־150%']].forEach(([v,t])=>{ const o=el('option',null,t); o.value=v; pre.appendChild(o); });
       pre.onchange=()=>{ if(pre.value) onSave({...R,...PAY_PRESETS[pre.value]},true); }; g.appendChild(field('התחלה מהירה',pre,true)); }
     const daily=inp(R.daily,'ריק = בלי שעות נוספות','number'); daily.step='0.1'; daily.min='0'; g.appendChild(field('שעות 100% ביום (א׳–ה׳)',daily));
@@ -4725,15 +4737,16 @@ window.__nf=normalizeFile;
     const val=inp(R.restVal,'','number'); val.step='0.5'; val.min='0'; const w3=el('div','row'); w3.append(kind,val); const rk=field('תמחור שעות המנוחה',w3); g.append(rf,rt,rk);
     const brk=inp(R.breakMin,'ריק = בלי','number'), aft=inp(R.breakAfter,'שעות','number'); aft.step='0.5'; const w4=el('div','row'); w4.append(brk,aft); g.appendChild(field('הפסקה: דקות לניכוי · במשמרת של לפחות',w4));
     const notes=el('textarea'); notes.value=R.notes||''; notes.placeholder='כללים מיוחדים שאין להם שדה כאן: חגים, נסיעות, עיגול שעות…'; g.appendChild(field('הערות לאופן החישוב',notes,true));
-    const showRest=()=>{ rf.hidden=rt.hidden=rk.hidden=ron.value!=='1'; }; showRest();
-    const save=()=>{ showRest(); onSave({daily:daily.value===''?'':+daily.value,ot125:o125.value===''?0:+o125.value,fri:fri.value,restOn:ron.value==='1',restFrom:{d:+fd.value,t:ft.value||'00:00'},restTo:{d:+td.value,t:tt.value||'23:59'},restKind:kind.value,restVal:+val.value||0,breakMin:brk.value===''?'':+brk.value,breakAfter:aft.value===''?'':+aft.value,notes:notes.value}); };
-    [daily,o125,fri,ron,fd,ft,td,tt,kind,val,brk,aft,notes].forEach(x=>x.addEventListener('change',save));
+    const ruleFields=[...g.children].slice(withPreset?2:1).filter(x=>!x.contains(notes));
+    const showRest=()=>{ const f=mode.value==='file'; ruleFields.forEach(x=>{ x.hidden=f; }); if(!f){ rf.hidden=rt.hidden=rk.hidden=ron.value!=='1'; } }; showRest();
+    const save=()=>{ showRest(); onSave({mode:mode.value,daily:daily.value===''?'':+daily.value,ot125:o125.value===''?0:+o125.value,fri:fri.value,restOn:ron.value==='1',restFrom:{d:+fd.value,t:ft.value||'00:00'},restTo:{d:+td.value,t:tt.value||'23:59'},restKind:kind.value,restVal:+val.value||0,breakMin:brk.value===''?'':+brk.value,breakAfter:aft.value===''?'':+aft.value,notes:notes.value}); };
+    [mode,daily,o125,fri,ron,fd,ft,td,tt,kind,val,brk,aft,notes].forEach(x=>x.addEventListener('change',save));
     return g;
   }
   function drawCo(){
     const box=$('pyCo'); box.textContent=''; const c=company(); box.hidden=!c; if(!c) return;
     const k=el('div','py-card'); k.appendChild(el('h3',null,c.name)); k.appendChild(el('p','sub',(c.hp?'ח.פ '+c.hp+' · ':'')+'אופן החישוב של החברה. עובד שמחושב אחרת מקבל כללים משלו בתוצאות. כל שינוי נשמר מיד.'));
-    if(!c.rules) k.appendChild(el('p','py-wait','לחברה הזו עוד לא הוגדר אופן חישוב. ממלאים את הכללים כאן, או בוחרים שיטה מוכנה ומתאימים.'));
+    if(!c.rules) k.appendChild(el('p','py-wait','לחברה הזו עוד לא הוגדר אופן חישוב. עד שיוגדר: אם בדוח הנוכחות כבר יש חלוקה ל־100% / 125% / 150% מהדק לוקח אותה, ואם אין – כל השעות נספרות 100%.'));
     k.appendChild(rulesForm(c.rules,(r,redraw)=>{ c.rules=r; touch(c); drawCos(); if(redraw) drawCo(); else if(results) calc(); },true));
     const nEmp=Object.keys(c.emp||{}).length; if(nEmp) k.appendChild(el('p','sub','עובדים עם חישוב מיוחד בחברה הזו: '+Object.keys(c.emp).join(', ')));
     const acts=el('div','py-acts'); acts.appendChild(el('span','sp'));
@@ -4744,11 +4757,10 @@ window.__nf=normalizeFile;
     const a=el('div','py-card'); a.appendChild(el('h3',null,'קובץ נוכחות'));
     a.appendChild(el('p','sub','Excel, CSV או PDF של דוח נוכחות. כמה עובדים בקובץ – מהדק מפריד ביניהם, סופר ימי עבודה ומסכם 100%, 125%, 150% וסה״כ, בשעות עשרוניות לתוכנת השכר (שעה וחצי = 1.50).'));
     const drop=el('label','lb-drop'); const fi=el('input'); fi.type='file'; fi.accept='.xlsx,.xls,.csv,.pdf'; fi.multiple=true; fi.hidden=true; drop.appendChild(fi);
-    drop.appendChild(el('span',null,c.rules?'גוררים לכאן קובץ נוכחות (Excel או PDF) או לוחצים לבחירה':'קודם מגדירים אופן חישוב, ואז מעלים קובץ'));
-    if(!c.rules){ drop.style.pointerEvents='none'; drop.style.opacity='.5'; }
+    drop.appendChild(el('span',null,'גוררים לכאן קובץ נוכחות (Excel או PDF) או לוחצים לבחירה'));
     fi.onchange=()=>{ if(fi.files.length) readFiles([...fi.files]); fi.value=''; };
     drop.addEventListener('dragover',e=>{ e.preventDefault(); drop.classList.add('drag'); }); drop.addEventListener('dragleave',()=>drop.classList.remove('drag'));
-    drop.addEventListener('drop',e=>{ e.preventDefault(); drop.classList.remove('drag'); if(c.rules&&e.dataTransfer.files.length) readFiles([...e.dataTransfer.files]); });
+    drop.addEventListener('drop',e=>{ e.preventDefault(); drop.classList.remove('drag'); if(e.dataTransfer.files.length) readFiles([...e.dataTransfer.files]); });
     a.appendChild(drop); const out=el('div'); out.id='pyOut'; a.appendChild(out); box.appendChild(a);
     if(results) calc();
   }
@@ -4781,9 +4793,12 @@ window.__nf=normalizeFile;
     }
     /* the same employee across files and sheets is one person */
     const byWho=new Map(); sheets.forEach(s=>(s.people||[]).forEach(p=>{ if(!byWho.has(p.who)) byWho.set(p.who,[]); byWho.get(p.who).push(...p.rows); }));
-    results={sheets,merged:[...byWho].map(([who,rows])=>({who,rows}))}; calc();
+    results={sheets,merged:[...byWho].map(([who,rows])=>({who,rows})),hasSplit:sheets.some(s=>s.hasSplit),splitNote:(sheets.find(s=>s.splitNote)||{}).splitNote||''}; calc();
   }
-  const rulesOf=(c,who)=>({...PAY_DEFAULT,...(c.rules||{}),...((c.emp&&c.emp[who])||{})});
+  function rulesOf(c,who){ const R={...PAY_DEFAULT,...(c.rules||{}),...((c.emp&&c.emp[who])||{})};
+    if(!c.rules&&!(c.emp&&c.emp[who])) R.mode=results&&results.hasSplit?'file':'rules';
+    if(R.mode==='file'&&!(results&&results.hasSplit)) R.mode='rules';
+    return R; }
   /* rest hours paid at 125% / 150% go into that column, so the totals match the payroll software's three rates */
   function fold(o,R){ if(R.restOn&&R.restKind==='pct'&&(+R.restVal===150||+R.restVal===125)){ const k=+R.restVal===150?'ot150':'ot125'; o[k]+=o.rest; o.rest=0; } return o; }
   function calc(){
@@ -4794,13 +4809,16 @@ window.__nf=normalizeFile;
   const fmtD=d=>String(d.getDate()).padStart(2,'0')+'.'+String(d.getMonth()+1).padStart(2,'0')+'.'+d.getFullYear();
   const fmtT=m=>{ m=((m%1440)+1440)%1440; return String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0'); };
   function cols(){ const c=[['reg','100%'],['ot125','125%'],['ot150','150%']];
-    const fx=(results.people||[]).find(p=>p.R.restOn&&p.R.restKind==='fixed'), other=(results.people||[]).some(p=>p.sum.rest>0&&!(p.R.restKind==='fixed'));
+    const fx=(results.people||[]).find(p=>p.R.restOn&&p.R.restKind==='fixed'&&p.sum.rest>0), other=(results.people||[]).some(p=>p.sum.rest>0&&!(p.R.restKind==='fixed'));
     if(fx||other) c.push(['rest',fx?'מנוחה ('+fx.R.restVal+' ₪)':'מנוחה']); c.push(['total','סה״כ שעות']); return c; }
   const d2=m=>dec(m).toFixed(2);
   function drawResults(){
     const out=$('pyOut'); if(!out) return; out.textContent=''; const c=company(); const C=cols();
     results.sheets.filter(s=>s.error).forEach(s=>out.appendChild(el('p','py-err',(s.file||'')+(s.sheet&&s.sheet!=='PDF'?' · '+s.sheet:'')+': '+s.error)));
     if(!results.people.length){ if(!out.childNodes.length) out.appendChild(el('p','py-err','לא נמצאו משמרות בקובץ.')); return; }
+    const modes=new Set(results.people.map(p=>p.R.mode||'rules'));
+    if(modes.has('file')) out.appendChild(el('p','py-wait','החלוקה ל־100% / 125% / 150% נלקחה מדוח הנוכחות עצמו'+(results.splitNote?': '+results.splitNote.replace(/(\d+)\.0\b/g,'$1'):'.')+(c.rules?'':' כשתגדיר אופן חישוב לחברה, מהדק יחשב לפי הכללים שלך.')));
+    else if(!c.rules) out.appendChild(el('p','py-wait','לחברה עוד לא הוגדר אופן חישוב, ובדוח אין חלוקה – כל השעות נספרו 100%.'));
     out.appendChild(el('p','sub','הסיכום לתוכנת השכר, בשעות עשרוניות. מתחת לכל עובד אותן שעות גם בשעות:דקות.'));
     const wrap=el('div','py-tbl'), t=el('table'), hr=el('tr'); ['עובד','ימי עבודה',...C.map(x=>x[1])].forEach(x=>hr.appendChild(el('th',null,x))); t.appendChild(hr);
     const all={reg:0,ot125:0,ot150:0,rest:0,total:0}; let allDays=0;
