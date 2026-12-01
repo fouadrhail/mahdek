@@ -1569,7 +1569,7 @@ a.ml-btn,a.ml-btn:visited{color:var(--ink);text-decoration:none}
     <span>יש גרסה חדשה של מהדק.</span>
     <button type="button" onclick="location.reload()">רענון</button>
   </div>
-  <footer class="ver"><svg viewBox="0 0 40 20" width="30" height="15" aria-hidden="true" class="mini-stapler"><path d="M3 16.5h33" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M4 12.5V10a4 4 0 0 1 4-4h22a5 5 0 0 1 5 5v1.5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg><span class="stamp">מהדק · גרסה 9.8 · עודכן 19.11.2026</span></footer>
+  <footer class="ver"><svg viewBox="0 0 40 20" width="30" height="15" aria-hidden="true" class="mini-stapler"><path d="M3 16.5h33" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M4 12.5V10a4 4 0 0 1 4-4h22a5 5 0 0 1 5 5v1.5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg><span class="stamp">מהדק · גרסה 9.9 · עודכן 19.11.2026</span></footer>
 </div>
 
 <script>
@@ -4762,6 +4762,7 @@ window.__nf=normalizeFile;
     drop.addEventListener('dragover',e=>{ e.preventDefault(); drop.classList.add('drag'); }); drop.addEventListener('dragleave',()=>drop.classList.remove('drag'));
     drop.addEventListener('drop',e=>{ e.preventDefault(); drop.classList.remove('drag'); if(e.dataTransfer.files.length) readFiles([...e.dataTransfer.files]); });
     a.appendChild(drop); const out=el('div'); out.id='pyOut'; a.appendChild(out); box.appendChild(a);
+    const mo=el('div','py-card'); mo.id='pyMonth'; box.appendChild(mo); drawMonth();
     if(results) calc();
   }
   /* PDF attendance reports: every text line with a date and at least two times is a shift (first time = in, second = out) */
@@ -4823,12 +4824,12 @@ window.__nf=normalizeFile;
     if(modes.has('file')) out.appendChild(el('p','py-wait','החלוקה ל־100% / 125% / 150% נלקחה מדוח הנוכחות עצמו'+(results.splitNote?': '+results.splitNote.replace(/(\d+)\.0\b/g,'$1'):'.')+(c.rules?'':' כשתגדיר אופן חישוב לחברה, מהדק יחשב לפי הכללים שלך.')));
     else if(!c.rules) out.appendChild(el('p','py-wait','לחברה עוד לא הוגדר אופן חישוב, ובדוח אין חלוקה – כל השעות נספרו 100%.'));
     out.appendChild(el('p','sub','הסיכום לתוכנת השכר, בשעות עשרוניות. מתחת לכל עובד אותן שעות גם בשעות:דקות.'));
-    const wrap=el('div','py-tbl'), t=el('table'), hr=el('tr'); ['עובד','ימי עבודה',...C.map(x=>x[1])].forEach(x=>hr.appendChild(el('th',null,x))); t.appendChild(hr);
+    const wrap=el('div','py-tbl'), t=el('table'), hr=el('tr'); ['עובד','ימי עבודה',...C.map(x=>x[1]),'שמירה לחודש'].forEach(x=>hr.appendChild(el('th',null,x))); t.appendChild(hr);
     const all={reg:0,ot125:0,ot150:0,rest:0,total:0}; let allDays=0;
-    results.people.forEach(p=>{ const tr=el('tr','dec'); tr.appendChild(el('td',null,p.who+(p.own?' ·  חישוב מיוחד':''))); tr.appendChild(el('td',null,String(p.days.length))); C.forEach(([k])=>tr.appendChild(el('td',null,d2(p.sum[k])))); t.appendChild(tr);
-      const tr2=el('tr','hm'); tr2.appendChild(el('td',null,'בשעות:דקות')); tr2.appendChild(el('td',null,'')); C.forEach(([k])=>tr2.appendChild(el('td',null,hm(p.sum[k])))); t.appendChild(tr2);
+    results.people.forEach(p=>{ const tr=el('tr','dec'); tr.appendChild(el('td',null,p.who+(p.own?' ·  חישוב מיוחד':''))); tr.appendChild(el('td',null,String(p.days.length))); C.forEach(([k])=>tr.appendChild(el('td',null,d2(p.sum[k])))); tr.appendChild(approveCell(p)); t.appendChild(tr);
+      const tr2=el('tr','hm'); tr2.appendChild(el('td',null,'בשעות:דקות')); tr2.appendChild(el('td',null,'')); C.forEach(([k])=>tr2.appendChild(el('td',null,hm(p.sum[k])))); tr2.appendChild(el('td',null,'חודש '+monthLabel(monthOf(p)))); t.appendChild(tr2);
       for(const x in all) all[x]+=p.sum[x]; allDays+=p.days.length; });
-    if(results.people.length>1){ const tr=el('tr','tot'); tr.appendChild(el('td',null,'סה״כ כל העובדים')); tr.appendChild(el('td',null,String(allDays))); C.forEach(([k])=>tr.appendChild(el('td',null,d2(all[k])))); t.appendChild(tr); }
+    if(results.people.length>1){ const tr=el('tr','tot'); tr.appendChild(el('td',null,'סה״כ כל העובדים')); tr.appendChild(el('td',null,String(allDays))); C.forEach(([k])=>tr.appendChild(el('td',null,d2(all[k])))); tr.appendChild(el('td')); t.appendChild(tr); }
     wrap.appendChild(t); out.appendChild(wrap);
     const fx=results.people.filter(p=>p.R.restOn&&p.R.restKind==='fixed'&&p.sum.rest>0);
     if(fx.length){ const amt=fx.reduce((a,p)=>a+dec(p.sum.rest)*p.R.restVal,0); out.appendChild(el('p','sub','שעות המנוחה בתעריף קבוע: '+amt.toLocaleString('he-IL',{minimumFractionDigits:2,maximumFractionDigits:2})+' ₪ לכל העובדים יחד.')); }
@@ -4846,6 +4847,50 @@ window.__nf=normalizeFile;
         C.forEach(([k])=>tr.appendChild(el('td',null,day[k]?d2(day[k]):'–'))); tb.appendChild(tr); });
       const fd=el('tr','dec'); fd.appendChild(el('td',null,'סה״כ')); fd.appendChild(el('td',null,p.days.length+' ימים')); fd.append(el('td'),el('td')); C.forEach(([k])=>fd.appendChild(el('td',null,d2(p.sum[k])))); tb.appendChild(fd);
       w.appendChild(tb); d.appendChild(w); d.dataset.who=p.who; out.appendChild(d); });
+  }
+  /* ---- the month: approve each employee after checking, and enter them all into the payroll software together ---- */
+  let curMonth=null;
+  function monthOf(p){ const n=new Map(); p.days.forEach(d=>{ const k=d.date.getFullYear()+'-'+String(d.date.getMonth()+1).padStart(2,'0'); n.set(k,(n.get(k)||0)+1); }); return [...n].sort((a,b)=>b[1]-a[1])[0][0]; }
+  const monthLabel=k=>{ const [y,m]=String(k||'').split('-'); return m?(+m)+'/'+y:''; };
+  const savedOf=(c,mk,who)=>c.months&&c.months[mk]&&c.months[mk].emp&&c.months[mk].emp[who];
+  const same=(s,p)=>s&&['reg','ot125','ot150','rest','total'].every(k=>Math.round(s[k])===Math.round(p.sum[k]))&&s.days===p.days.length;
+  function approveCell(p){
+    const c=company(), mk=monthOf(p), s=savedOf(c,mk,p.who), td=el('td'), b=el('button','py-btn'+(s&&same(s,p)?'':' dark')); b.type='button';
+    b.textContent=s?(same(s,p)?'נשמר ✓':'עדכון השמירה'):'אישור ושמירה';
+    b.onclick=()=>{ c.months=c.months||{}; const m=c.months[mk]=c.months[mk]||{emp:{}};
+      m.emp[p.who]={who:p.who,days:p.days.length,reg:p.sum.reg,ot125:p.sum.ot125,ot150:p.sum.ot150,rest:p.sum.rest,total:p.sum.total,mode:p.R.mode||'rules',own:!!p.own,file:(results.sheets.find(x=>(x.people||[]).some(q=>q.who===p.who))||{}).file||'',at:new Date().toISOString()};
+      curMonth=mk; touch(c); drawResults(); drawMonth(); };
+    td.appendChild(b); return td;
+  }
+  function drawMonth(){
+    const box=$('pyMonth'); if(!box) return; box.textContent=''; const c=company(); if(!c) return;
+    const keys=Object.keys(c.months||{}).filter(k=>Object.keys(c.months[k].emp||{}).length).sort().reverse();
+    if(!curMonth||!keys.includes(curMonth)) curMonth=keys[0]||null;
+    const head=el('div','py-acts'); head.style.marginTop='0'; head.appendChild(el('h3',null,'עובדים שאושרו'+(curMonth?' · חודש '+monthLabel(curMonth):'')));
+    head.appendChild(el('span','sp'));
+    if(keys.length>1){ const s=el('select'); keys.forEach(k=>{ const o=el('option',null,'חודש '+monthLabel(k)); o.value=k; if(k===curMonth) o.selected=true; s.appendChild(o); }); s.onchange=()=>{ curMonth=s.value; drawMonth(); }; head.appendChild(s); }
+    box.appendChild(head);
+    if(!curMonth){ box.appendChild(el('p','sub','עוד לא אושר אף עובד. מעלים קובץ נוכחות, בודקים, ולוחצים "אישור ושמירה". כל עובד שמאושר נשמר כאן, ובסוף מזינים את כולם יחד בתוכנת השכר.')); return; }
+    const list=Object.values(c.months[curMonth].emp).sort((a,b)=>String(a.who).localeCompare(String(b.who),'he'));
+    const rest=list.some(x=>x.rest>0); const C=[['reg','100%'],['ot125','125%'],['ot150','150%'],...(rest?[['rest','מנוחה']]:[]),['total','סה״כ שעות']];
+    box.appendChild(el('p','sub',list.length+' עובדים אושרו לחודש הזה. המספרים בשעות עשרוניות, מוכנים להזנה בתוכנת השכר.'));
+    const w=el('div','py-tbl'), t=el('table'), hr=el('tr'); ['עובד','ימי עבודה',...C.map(x=>x[1]),'אושר',''].forEach(x=>hr.appendChild(el('th',null,x))); t.appendChild(hr);
+    const all={reg:0,ot125:0,ot150:0,rest:0,total:0}; let dd=0;
+    list.forEach(x=>{ const tr=el('tr'); tr.appendChild(el('td',null,x.who+(x.own?' · חישוב מיוחד':''))); tr.appendChild(el('td',null,String(x.days)));
+      C.forEach(([k])=>tr.appendChild(el('td',null,d2(x[k]||0)))); tr.appendChild(el('td',null,new Date(x.at).toLocaleDateString('he-IL',{day:'2-digit',month:'2-digit'})));
+      const rm=el('button','py-btn','הסרה'); rm.type='button'; let armed=false;
+      rm.onclick=()=>{ if(!armed){ armed=true; rm.textContent='ללחוץ שוב'; setTimeout(()=>{ armed=false; rm.textContent='הסרה'; },4000); return; }
+        delete c.months[curMonth].emp[x.who]; touch(c); drawMonth(); if(results) drawResults(); };
+      const td=el('td'); td.appendChild(rm); tr.appendChild(td); t.appendChild(tr);
+      for(const k in all) all[k]+=x[k]||0; dd+=x.days; });
+    const tot=el('tr','tot'); tot.appendChild(el('td',null,'סה״כ')); tot.appendChild(el('td',null,String(dd))); C.forEach(([k])=>tot.appendChild(el('td',null,d2(all[k])))); tot.append(el('td'),el('td')); t.appendChild(tot);
+    w.appendChild(t); box.appendChild(w);
+    const acts=el('div','py-acts'); const x=el('button','py-btn dark','ייצוא החודש לאקסל'); x.type='button';
+    x.onclick=async()=>{ try{ await window.__mhNeed('xlsx'); }catch(_){ return; }
+      const rows=[['עובד','ימי עבודה',...C.map(x=>x[1])]]; list.forEach(e=>rows.push([e.who,e.days,...C.map(([k])=>dec(e[k]||0))])); rows.push(['סה״כ',dd,...C.map(([k])=>dec(all[k]))]);
+      const wb=XLSX.utils.book_new(), ws=XLSX.utils.aoa_to_sheet(rows); ws['!views']=[{RTL:true}]; XLSX.utils.book_append_sheet(wb,ws,'שכר '+monthLabel(curMonth).replace('/','-'));
+      XLSX.writeFile(wb,'שכר '+monthLabel(curMonth).replace('/','-')+' – '+c.name+'.xlsx'); };
+    acts.appendChild(x); box.appendChild(acts);
   }
   function reopen(who){ const d=[...document.querySelectorAll('#pyOut details.py-emp')].find(x=>x.dataset.who===who); if(d){ d.open=true; d.scrollIntoView({block:'nearest'}); } }
   async function exportX(){
