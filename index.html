@@ -1585,7 +1585,7 @@ a.ml-btn,a.ml-btn:visited{color:var(--ink);text-decoration:none}
     <span>יש גרסה חדשה של מהדק.</span>
     <button type="button" onclick="location.reload()">רענון</button>
   </div>
-  <footer class="ver"><svg viewBox="0 0 40 20" width="30" height="15" aria-hidden="true" class="mini-stapler"><path d="M3 16.5h33" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M4 12.5V10a4 4 0 0 1 4-4h22a5 5 0 0 1 5 5v1.5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg><span class="stamp">מהדק · גרסה 10.7 · עודכן 2.12.2026</span></footer>
+  <footer class="ver"><svg viewBox="0 0 40 20" width="30" height="15" aria-hidden="true" class="mini-stapler"><path d="M3 16.5h33" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M4 12.5V10a4 4 0 0 1 4-4h22a5 5 0 0 1 5 5v1.5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg><span class="stamp">מהדק · גרסה 10.8 · עודכן 2.12.2026</span></footer>
 </div>
 
 <script>
@@ -4821,7 +4821,14 @@ window.__nf=normalizeFile;
   function fixRef(ws){ let r0=1e9,c0=1e9,r1=-1,c1=-1; Object.keys(ws).forEach(k=>{ if(k[0]==='!') return; const a=XLSX.utils.decode_cell(k); if(a.r<r0) r0=a.r; if(a.c<c0) c0=a.c; if(a.r>r1) r1=a.r; if(a.c>c1) c1=a.c; });
     if(r1>=0) ws['!ref']=XLSX.utils.encode_range({s:{r:Math.min(r0,0),c:Math.min(c0,0)},e:{r:r1,c:c1}}); }
   function csvRows(buf){
-    const u=new Uint8Array(buf); let txt;
+    let u=new Uint8Array(buf); let txt;
+    /* some exporters strip the top bit of every byte, so each Hebrew letter (UTF-8: D7 xx) arrives as "W" + a control/punctuation char, and ₪ as "b" + 02 + "*". The damage is reversible, so repair it */
+    { let hi=false,hits=0; for(let i=0;i<u.length;i++){ if(u[i]>=0x80){ hi=true; break; } if(u[i]===0x57&&u[i+1]>=0x10&&u[i+1]<=0x2A) hits++; }
+      if(!hi&&hits>=3){ const o=[]; for(let i=0;i<u.length;i++){ const c=u[i];
+          if(c===0x57&&u[i+1]>=0x10&&u[i+1]<=0x2A){ o.push(0xD7,u[i+1]|0x80); i++; }
+          else if(c===0x62&&u[i+1]===0x02&&u[i+2]===0x2A){ o.push(0xE2,0x82,0xAA); i+=2; }
+          else o.push(c); }
+        u=new Uint8Array(o); } }
     if(u[0]===0xFF&&u[1]===0xFE) txt=new TextDecoder('utf-16le').decode(u.subarray(2));
     else if(u[0]===0xFE&&u[1]===0xFF) txt=new TextDecoder('utf-16be').decode(u.subarray(2));
     else { try{ txt=new TextDecoder('utf-8',{fatal:true}).decode(u); }catch(_){ txt=new TextDecoder('windows-1255').decode(u); } }
