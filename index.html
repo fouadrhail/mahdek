@@ -1586,7 +1586,7 @@ a.ml-btn,a.ml-btn:visited{color:var(--ink);text-decoration:none}
     <span>יש גרסה חדשה של מהדק.</span>
     <button type="button" onclick="location.reload()">רענון</button>
   </div>
-  <footer class="ver"><svg viewBox="0 0 40 20" width="30" height="15" aria-hidden="true" class="mini-stapler"><path d="M3 16.5h33" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M4 12.5V10a4 4 0 0 1 4-4h22a5 5 0 0 1 5 5v1.5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg><span class="stamp">מהדק · גרסה 10.9 · עודכן 2.12.2026</span></footer>
+  <footer class="ver"><svg viewBox="0 0 40 20" width="30" height="15" aria-hidden="true" class="mini-stapler"><path d="M3 16.5h33" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M4 12.5V10a4 4 0 0 1 4-4h22a5 5 0 0 1 5 5v1.5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg><span class="stamp">מהדק · גרסה 10.10 · עודכן 2.12.2026</span></footer>
 </div>
 
 <script>
@@ -4938,6 +4938,8 @@ window.__nf=normalizeFile;
   function approveCell(p){
     const c=company(), mk=monthOf(p), s=savedOf(c,mk,p.who), td=el('td'), b=el('button','py-btn'+(s&&same(s,p)?'':' dark')); b.type='button';
     b.textContent=s?(same(s,p)?'נשמר ✓':'עדכון השמירה'):'אישור ושמירה';
+    /* a file with no employee name comes in under the file name (e.g. "Salary"): saving it would overwrite the previous employee saved under that same name, so a real name is required first */
+    if(!results.fromSaved&&(results.sheets||[]).some(x=>x.sheet===p.who)){ b.textContent='קודם להוסיף שם'; b.classList.add('dark'); b.onclick=()=>{ const nb=b.closest('tr')&&b.closest('tr').querySelector('.py-nm'); if(nb) nb.click(); }; td.appendChild(b); return td; }
     b.onclick=()=>{ c.months=c.months||{}; const m=c.months[mk]=c.months[mk]||{emp:{}};
       m.emp[p.who]={who:p.who,days:p.days.length,reg:p.sum.reg,ot125:p.sum.ot125,ot150:p.sum.ot150,rest:p.sum.rest,total:p.sum.total,mode:p.R.mode||'rules',own:!!p.own,edited:!!p.edited,rows:p.days.map(d=>({d:d.date.getFullYear()+'-'+String(d.date.getMonth()+1).padStart(2,'0')+'-'+String(d.date.getDate()).padStart(2,'0'),i:d.shifts.map(s=>fmtT(s.inM)).join(' / '),o:d.shifts.map(s=>fmtT(s.outM)).join(' / '),reg:d.reg,ot125:d.ot125,ot150:d.ot150,rest:d.rest,total:d.total})),file:(results.sheets.find(x=>(x.people||[]).some(q=>q.who===p.who))||{}).file||'',at:new Date().toISOString()};
       curMonth=mk; touch(c); drawResults(); drawMonth(); };
