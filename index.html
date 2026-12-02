@@ -45,7 +45,7 @@ if('serviceWorker' in navigator){ window.addEventListener('load',function(){
 <title>מהדק – איחוד PDF, פיצול תלושים והמרת קבצים בחינם</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@300;400;500;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;500;600;700;800&family=Frank+Ruhl+Libre:wght@500;700;900&family=Suez+One&family=Rubik:wght@300;400;500;600&display=swap">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
 <style>
 /* Layout: print-shop desk. Wordmark + CMYK strip, a drop tray with crop marks,
@@ -1158,6 +1158,49 @@ a.ml-btn,a.ml-btn:visited{color:var(--ink);text-decoration:none}
   .ml-tb{top:0}
 }
 @media (max-width:620px){.ml-body{padding:14px 14px 20px}.ml-acts{width:100%}.ml-acts .go{flex:1;justify-content:center}.ml-att{grid-template-columns:minmax(0,1fr)}}
+
+/* ===== Calm theme v10.12: cream, charcoal, one accent, serif headings, soft grain, gentle scroll reveal ===== */
+:root{
+  --font-display:"Frank Ruhl Libre",Georgia,"Times New Roman",serif;
+  --font-body:"Assistant","Segoe UI",Arial,sans-serif;
+  --bg:#F9F8F6; --bg-2:#F9F8F6; --desk:#FFFFFF; --paper:#FFFFFF; --soft:#F1EFEA; --ink:#1A1A1A; --muted:#6B665E;
+  --rule:#E4E1DA; --side:#FFFFFF; --side-rule:#E4E1DA; --on-bg:#1A1A1A; --on-bg-muted:#6B665E;
+  --accent:#B4472B; --cobalt:#B4472B; --cobalt-ink:#FFFFFF; --cobalt-soft:#F3E6E0; --navy:#1A1A1A;
+  --py-fri:#F1EFEA; --py-sat:#E8E5DE;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#151412; --bg-2:#151412; --desk:#1D1C1A; --paper:#1D1C1A; --soft:#25231F; --ink:#F1EFEA; --muted:#A39E94;
+  --rule:#2E2C28; --side:#1D1C1A; --side-rule:#2E2C28; --on-bg:#F1EFEA; --on-bg-muted:#A39E94;
+  --accent:#E58A6D; --cobalt:#E58A6D; --cobalt-ink:#1A1A1A; --cobalt-soft:#33231D; --navy:#F1EFEA;
+  --py-fri:#25231F; --py-sat:#2F2C27}}
+:root[data-theme="dark"]{
+  --bg:#151412; --bg-2:#151412; --desk:#1D1C1A; --paper:#1D1C1A; --soft:#25231F; --ink:#F1EFEA; --muted:#A39E94;
+  --rule:#2E2C28; --side:#1D1C1A; --side-rule:#2E2C28; --on-bg:#F1EFEA; --on-bg-muted:#A39E94;
+  --accent:#E58A6D; --cobalt:#E58A6D; --cobalt-ink:#1A1A1A; --cobalt-soft:#33231D; --navy:#F1EFEA;
+  --py-fri:#25231F; --py-sat:#2F2C27}
+body[data-tab]:not(#x){--cobalt:var(--accent);--cobalt-soft:var(--soft);--sec:var(--rule)}
+body{background:var(--bg);background-image:none;font-size:16px}
+body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:9999;opacity:.06;mix-blend-mode:multiply;
+  background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .9 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>")}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) body::before{mix-blend-mode:screen;opacity:.045}}
+:root[data-theme="dark"] body::before{mix-blend-mode:screen;opacity:.045}
+.brand h1{font-family:"Suez One","Frank Ruhl Libre",serif;font-weight:400}
+.head h2,.py-card h3,.tray strong,.soon h2,.matrix h3,.about h2,.modal-in h2{font-family:var(--font-display);font-weight:700}
+.sum b,.py-tbl,.py-tbl td,.py-tbl th,.py-ed,.py-cal,.py-chip small{font-family:"Assistant","Segoe UI",Arial,sans-serif;font-variant-numeric:tabular-nums}
+.sum b{font-weight:800}
+.work,.py-card,.py-add,.panel,.card,.tray{border-radius:8px;box-shadow:none}
+.py-btn,.go,.py-add input,.py-f input,.py-f select,.py-f textarea{border-radius:6px}
+.py-btn.dark,.go{background:var(--accent);border-color:var(--accent);color:#fff}
+.py-chip[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:var(--paper)}
+.mainnav{background:transparent;border:0;border-radius:0;box-shadow:none;padding:0;gap:6px}
+.mainnav button{border-radius:0;border:0;border-bottom:2px solid transparent;background:transparent;color:var(--ink);box-shadow:none;padding:10px 18px}
+.mainnav button:hover{background:transparent;border-bottom-color:var(--rule)}
+.mainnav button[aria-selected="true"]{background:transparent;color:var(--ink);border:0;border-bottom:2px solid var(--accent);box-shadow:none;font-weight:700}
+@media (max-width:640px){.mainnav{border-radius:0}.mainnav button{border-radius:0}}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+@keyframes mhRise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+@supports (animation-timeline:view()){.py-card,.py-add,.work>*,.panel{animation:mhRise linear both;animation-timeline:view();animation-range:entry 0% entry 35%}}
+@media (prefers-reduced-motion:reduce){.py-card,.py-add,.work>*,.panel{animation:none!important}}
 </style>
 </head>
 <body>
@@ -1592,7 +1635,7 @@ a.ml-btn,a.ml-btn:visited{color:var(--ink);text-decoration:none}
     <span>יש גרסה חדשה של מהדק.</span>
     <button type="button" onclick="location.reload()">רענון</button>
   </div>
-  <footer class="ver"><svg viewBox="0 0 40 20" width="30" height="15" aria-hidden="true" class="mini-stapler"><path d="M3 16.5h33" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M4 12.5V10a4 4 0 0 1 4-4h22a5 5 0 0 1 5 5v1.5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg><span class="stamp">מהדק · גרסה 10.11 · עודכן 2.12.2026</span></footer>
+  <footer class="ver"><svg viewBox="0 0 40 20" width="30" height="15" aria-hidden="true" class="mini-stapler"><path d="M3 16.5h33" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M4 12.5V10a4 4 0 0 1 4-4h22a5 5 0 0 1 5 5v1.5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg><span class="stamp">מהדק · גרסה 10.12 · עודכן 2.12.2026</span></footer>
 </div>
 
 <script>
