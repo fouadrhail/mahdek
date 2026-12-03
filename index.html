@@ -5084,11 +5084,12 @@ var MhRec=(function(){
 
   /* ---- type of a line from its words ---- */
   const KW={
-    credit:/זיכוי|הנחה|הנחת|החזר סחורה|(^|\s)חז['׳]?(\s|$)|(^|\s)חלז(\s|$)|(^|\s)IK\d|(^|\s)CN\d/i,
+    adj:/ביטול ית|ביטול יתרה|הפרשי אגורות|עיגול/,
+    credit:/זיכוי|הנחה|הנחת|החזר סחורה|(^|\s)חז['׳]?(\s|$)|(^|\s)חלז(\s|$)|(^|\s)חשז(\s|$)|(^|\s)IK\d|(^|\s)CN\d/i,
     pay:/(^|\s)קב['׳]?(\s|$)|שיק|ש"ק|צ'ק|צ׳ק|(^|\s)צק|(^|\s)שק(\s|$)|העב|הפקדה|קבלה|(^|\s)RC\d|פריסת|בנק|קופה|מזומן|אשראי|תשלום|ויזה|ישראכרט|החזרת/i,
     inv:/חשבונית|(^|\s)חש['׳]?(\s|$)|(^|\s)חל(\s|$)|(^|\s)חן(\s|$|-)|(^|\s)IN\d|הכנסות|קניות|מכירות|חש"מ/i
   };
-  function kind(text){ if(KW.credit.test(text)) return 'credit'; if(KW.pay.test(text)) return 'pay'; if(KW.inv.test(text)) return 'inv'; return ''; }
+  function kind(text){ if(KW.adj.test(text)) return 'adj'; if(KW.credit.test(text)) return 'credit'; if(KW.pay.test(text)) return 'pay'; if(KW.inv.test(text)) return 'inv'; return ''; }
   function label(words){ // words in reading order -> {no, desc}
     const heb=w=>/[א-ת]/.test(w)&&!/^ש"ח$|^ש״ח$/.test(w);
     const i=words.findIndex(heb); let no='';
@@ -5127,7 +5128,9 @@ var MhRec=(function(){
       const words=all.filter(i=>money(i.s)==null&&date(i.s)==null).map(i=>i.s);
       const mons=l.money.slice().sort((a,b)=>a.x-b.x); // left to right
       const lw=l.items.filter(i=>money(i.s)==null&&date(i.s)==null).map(i=>i.s);
-      return { date:date(l.dates[0].s), vdate:l.dates[1]?date(l.dates[1].s):null, mons:mons.map(i=>({v:money(i.s),x:i.x+i.w/2})), text:words.join(' '), lab:label(lw.concat(words.filter(w=>!lw.includes(w)))), refs:refsOf(all.filter(i=>money(i.s)==null&&date(i.s)==null).map(i=>i.s)) };
+      const li=l.items.map(i=>i.s), ld=li.reduce((k,v,ix)=>date(v)!=null?ix:k,-1);
+      const after=ld>=0?li.slice(ld+1).find(v=>/\d{2,}/.test(v)&&!/^0+$/.test(v)&&money(v)==null&&date(v)==null):null;
+      return { date:date(l.dates[0].s), vdate:l.dates[1]?date(l.dates[1].s):null, mons:mons.map(i=>({v:money(i.s),x:i.x+i.w/2})), text:words.join(' '), lab:(()=>{ const L=label(lw.concat(words.filter(w=>!lw.includes(w)))); if(after&&!/^0+\d{4,}$/.test(after)) L.no=after; return L; })(), refs:refsOf(all.filter(i=>money(i.s)==null&&date(i.s)==null).map(i=>i.s)) };
     });
     return finish(raw,opening,{xDebit,xCredit});
   }
@@ -5206,7 +5209,7 @@ var MhRec=(function(){
   /* ---- reconciliation ---- */
   function refMatch(a,b){ for(const x of a.refs) for(const y of b.refs){ const s=x.length<=y.length?x:y, l=x.length<=y.length?y:x; if(s.length>=3&&l.endsWith(s)) return true; } return false; }
   function fill(L){ // unknown kinds take the kind most common for their sign
-    const by={}; L.rows.forEach(r=>{ if(r.kind&&r.kind!=='credit'){ const k=(r.delta>0?'+':'-')+r.kind; by[k]=(by[k]||0)+1; } });
+    const by={}; L.rows.forEach(r=>{ if(r.kind&&r.kind!=='credit'&&r.kind!=='adj'){ const k=(r.delta>0?'+':'-')+r.kind; by[k]=(by[k]||0)+1; } });
     const invSign=(by['+inv']||0)+(by['-pay']||0)>=(by['-inv']||0)+(by['+pay']||0)?1:-1;
     L.invSign=invSign;
     L.rows.forEach(r=>{ if(!r.kind) r.kind=(Math.sign(r.delta)===invSign)?'inv':'pay'; });
@@ -5227,7 +5230,9 @@ var MhRec=(function(){
     const late=b=>b.kind==='pay'&&b.vdate&&b.vdate>end;
     pass((a,b)=>!late(b)&&gap(a,b)<=35?gap(a,b):false);
     pass((a,b)=>!late(b)&&a.kind===b.kind&&(a.kind!=='pay'||gap(a,b)<=70)?gap(a,b):false);
-    const onlyA=As.filter((_,i)=>!usedA.has(i)), onlyB=Bs.filter((_,j)=>!usedB.has(j));
+    let onlyA=As.filter((_,i)=>!usedA.has(i)), onlyB=Bs.filter((_,j)=>!usedB.has(j));
+    const cancel=list=>{ const out=[], gone=new Set(); list.forEach((x,i)=>{ if(gone.has(i)) return; const j=list.findIndex((y,k)=>k>i&&!gone.has(k)&&eq(x.delta,-y.delta)&&refMatch(x,y)); if(j>=0){ gone.add(i); gone.add(j); out.push(x,list[j]); } }); return {out,rest:list.filter((_,i)=>!gone.has(i))}; };
+    const cA=cancel(onlyA), cB=cancel(onlyB); onlyA=cA.rest; onlyB=cB.rest;
     const balA=balAt(A,end), balB=r2(s*balAt(B,end)), openA=A.opening, openB=r2(s*B.opening);
     const sum=a=>r2(a.reduce((t,r)=>t+r.delta,0));
     const g={
@@ -5237,16 +5242,19 @@ var MhRec=(function(){
       bPay:onlyB.filter(r=>r.kind==='pay'&&!(r.vdate&&r.vdate>end)),
       aInv:onlyA.filter(r=>r.kind==='inv'),
       aCredit:onlyA.filter(r=>r.kind==='credit'),
-      aPay:onlyA.filter(r=>r.kind==='pay')
+      aPay:onlyA.filter(r=>r.kind==='pay'),
+      bAdj:onlyB.filter(r=>r.kind==='adj'), aAdj:onlyA.filter(r=>r.kind==='adj'),
+      xCancel:cA.out.concat(cB.out)
     };
     const lines=[
       {k:'bLate',items:g.bLate},{k:'bInv',items:g.bInv},{k:'bCredit',items:g.bCredit},{k:'bPay',items:g.bPay},
-      {k:'aInv',items:g.aInv,neg:true},{k:'aCredit',items:g.aCredit,neg:true},{k:'aPay',items:g.aPay,neg:true}
-    ].map(x=>({...x,sum:x.neg?r2(-sum(x.items)):sum(x.items)})).filter(x=>x.items.length);
+      {k:'aInv',items:g.aInv,neg:true},{k:'aCredit',items:g.aCredit,neg:true},{k:'aPay',items:g.aPay,neg:true},
+      {k:'bAdj',items:g.bAdj},{k:'aAdj',items:g.aAdj,neg:true},{k:'xCancel',items:g.xCancel,zero:true}
+    ].map(x=>({...x,sum:x.zero?0:x.neg?r2(-sum(x.items)):sum(x.items)})).filter(x=>x.items.length);
     const openDiff=r2(openB-openA);
     const check=r2(balA+lines.reduce((t,x)=>t+x.sum,0)+openDiff-balB);
     // hint: payments only in our books + their payment reversals usually sit in their opening balance
-    const prior=r2(openDiff-sum(g.aPay)+sum(g.bPay));
+    const prior=r2(openDiff-sum(g.aPay)+sum(g.bPay.filter(r=>Math.sign(r.delta)===A.invSign))); // their reversals of checks from before the period
     return {s,end,balA,balB,openA,openB,openDiff,lines,pairs:pairs.length,onlyA,onlyB,check,prior,invSignA:A.invSign};
   }
   return {fromItems,fromSheet,fromJson,reconcile,money,date,dstr,r2,balAt};
@@ -5337,6 +5345,9 @@ window.MhRec=MhRec;
     bPay:['תשלומים או ביטולי תשלום שרשומים רק אצלם','למשל שיק שחזר או נשלף. לבדוק מול הבנק.'],
     aInv:['חשבוניות שרשומות רק אצלנו','לבדוק את המסמך: אולי חשבונית של ספק אחר שנרשמה בכרטיס הזה, או רישום כפול.'],
     aCredit:['זיכויים שרשומים רק אצלנו','לבקש מהם לרשום את הזיכוי, או לבדוק שהוא שייך לכרטיס הזה.'],
+    bAdj:['ביטולי יתרה והתאמות שרשומים רק אצלם','בדרך כלל אגורות או שקלים בודדים שהם מחקו. אפשר להשאיר.'],
+    aAdj:['ביטולי יתרה והתאמות שרשומים רק אצלנו','בדרך כלל אגורות או שקלים בודדים. אפשר להשאיר.'],
+    xCancel:['רשומות שבוטלו באותה כרטסת (סה״כ 0)','מסמך ומסמך שמבטל אותו. לא משפיע על ההתאמה.'],
     aPay:['תשלומים שרשומים רק אצלנו','לרוב שיקים שהם רשמו כבר בתקופה הקודמת (בתוך יתרת הפתיחה שלהם). אחרת, לשלוח להם אסמכתא.']
   };
   const state=(v,inv)=>Math.abs(v)<0.01?'מאוזן':Math.sign(v)===inv?'חשבוניות פתוחות':'שולם יותר מהחשבוניות';
@@ -5360,13 +5371,13 @@ window.MhRec=MhRec;
     const tbl=el('table','rc-tb'), tb=tbl.createTBody();
     const row=(label,sub,v,cls)=>{ const tr=tb.insertRow(); if(cls) tr.className=cls; const a=tr.insertCell(); a.appendChild(el('span',null,label)); if(sub) a.appendChild(el('small',null,sub)); const b=tr.insertCell(); b.className='n'; b.textContent=fmt(v); return tr; };
     row('יתרה בכרטסת שלנו',state(x.balA,inv),x.balA,'tot');
-    x.lines.forEach(l=>{ const tr=row((l.sum>=0?'➕ ':'➖ ')+TXT[l.k][0],l.items.length+' תנועות',l.sum);
+    x.lines.forEach(l=>{ const tr=row((l.zero?'':l.sum>=0?'➕ ':'➖ ')+TXT[l.k][0],l.items.length+' תנועות',l.sum);
       const d=el('details','rc-d'); const s=el('summary',null,'פירוט ומה לעשות'); d.appendChild(s); d.appendChild(el('p','rc-do',TXT[l.k][1])); d.appendChild(itemsTable(l.items));
       const tr2=tb.insertRow(); tr2.className='det'; const c=tr2.insertCell(); c.colSpan=2; c.appendChild(d); });
     if(Math.abs(x.openDiff)>=0.01) row((x.openDiff>=0?'➕ ':'➖ ')+'הפרש ביתרות הפתיחה',`פתיחה אצלנו ${fmt(x.openA)} · אצלם ${fmt(x.openB)}`,x.openDiff);
     row('יתרה בכרטסת שלהם',state(x.balB,inv),x.balB,'tot');
     card.appendChild(tbl);
-    if(Math.abs(x.openDiff)>=0.01&&x.lines.some(l=>l.k==='aPay'||l.k==='bPay')){
+    if(Math.abs(x.openDiff)>=0.01&&x.lines.some(l=>l.k==='aPay')){
       const p=el('p','rc-hint'); p.textContent=Math.abs(x.prior)<0.01?'התשלומים שרשומים רק אצלנו מסבירים את כל הפרש הפתיחה: הם נרשמו אצלם בתקופה הקודמת. אין הפרש משנים קודמות.':`אחרי קיזוז התשלומים שרשומים רק אצלנו (כנראה נרשמו אצלם בתקופה הקודמת) מהפרש הפתיחה, נשארים ${fmt(x.prior)} לבירור מול הכרטסות של התקופה הקודמת.`; card.appendChild(p); }
     const fix=x.lines.filter(l=>['bInv','bCredit','aInv'].includes(l.k)).reduce((t,l)=>t+l.sum,0);
     if(Math.abs(fix)>=0.01){ const after=R.r2(x.balA+fix); card.appendChild(el('p','rc-hint',`אחרי תיקון החשבוניות והזיכויים, היתרה אצלנו תהיה ${fmt(after)} (${state(after,inv)}).`)); }
