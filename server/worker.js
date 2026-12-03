@@ -22,6 +22,18 @@ const CHECK_PROMPT = `זה מסמך הנהלת חשבונות ישראלי (חש
 החזר JSON בלבד, בלי שום טקסט נוסף:
 {"supplier":"","id":"","type":"","number":"","number4":"","date":"","before_vat":null,"vat":null,"vat_rate":null,"zero_rated":null,"total":null,"allocation":"","recipient":"","recipient_id":"","currency":"ILS","confidence":"","note":""}`;
 
+const LEDGER_PROMPT = `זו כרטסת הנהלת חשבונות (כרטסת לקוח או ספק) מתוכנה ישראלית כמו חשבשבת או פריוריטי. קרא את כל העמודים ואת כל השורות, לפי הסדר, בלי לדלג.
+לכל שורת תנועה החזר:
+- date: תאריך התנועה (תאריך אסמכתא / תאריך למאזן) בפורמט DD/MM/YYYY.
+- value_date: תאריך ערך / פירעון אם מופיע (למשל בשיק דחוי), אחרת ריק.
+- number: מספר המסמך החשוב: מספר חשבונית, מספר שיק או אסמכתא, כפי שמודפס.
+- details: הפרטים / התיאור בעברית כפי שמודפסים (למשל "חשבונית מס", "שיק", "העברה", "זיכוי").
+- debit: הסכום בעמודת חובה כמספר, או null. credit: הסכום בעמודת זכות כמספר, או null. אם יש עמודה אחת עם סימן, שים בחובה או בזכות לפי הסימן.
+- balance: היתרה המצטברת בשורה כמספר עם סימן (סוגריים או מינוס = שלילי), או null.
+opening: יתרת הפתיחה כמספר עם סימן, או null.
+אל תכלול שורות סיכום (סה"כ) ושורות כותרת. אל תנחש סכומים: אם לא קריא, null.
+החזר JSON בלבד, בלי שום טקסט נוסף:
+{"opening":null,"rows":[{"date":"","value_date":"","number":"","details":"","debit":null,"credit":null,"balance":null}]}`;
 
 const ROLES = {
   mail: 'מאיה, אחראית קליטת המיילים: קוראת וממיינת את המיילים, שומרת קבצים, מכירה את הלקוחות.',
@@ -72,7 +84,7 @@ export default {
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: h });
     const url = new URL(req.url);
     if (req.method === 'GET' && url.pathname === '/') return json({ ok: true, name: 'mahdek-api', model: env.MODEL, ready: !!env.ANTHROPIC_API_KEY }, 200, h);
-    if (req.method !== 'POST' || (url.pathname !== '/check' && url.pathname !== '/ask')) return json({ error: 'not_found' }, 404, h);
+    if (req.method !== 'POST' || (url.pathname !== '/check' && url.pathname !== '/ask' && url.pathname !== '/ledger')) return json({ error: 'not_found' }, 404, h);
 
     const auth = req.headers.get('Authorization') || '';
     if (!/^Bearer [A-Za-z0-9_\-]{20,}$/.test(auth)) return json({ error: 'auth' }, 401, h);
@@ -104,7 +116,8 @@ export default {
     const block = mime === 'application/pdf'
       ? `{"type":"document","source":{"type":"base64","media_type":"application/pdf","data":"${b64}"}}`
       : `{"type":"image","source":{"type":"base64","media_type":"${mime}","data":"${b64}"}}`;
-    const body = `{"model":${JSON.stringify(env.MODEL)},"max_tokens":900,"messages":[{"role":"user","content":[${block},{"type":"text","text":${JSON.stringify(CHECK_PROMPT)}}]}]}`;
+    const ledger = url.pathname === '/ledger';
+    const body = `{"model":${JSON.stringify(env.MODEL)},"max_tokens":${ledger ? 16000 : 900},"messages":[{"role":"user","content":[${block},{"type":"text","text":${JSON.stringify(ledger ? LEDGER_PROMPT : CHECK_PROMPT)}}]}]}`;
 
     const r = await fetch('https://api.anthropic.com/v1/messages', {
       method: 'POST',

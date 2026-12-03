@@ -958,6 +958,43 @@ body[data-tab="convert"]{--sec:var(--sage)} body[data-tab="edit"]{--sec:var(--bl
 .lb-list .ans{display:block;margin-top:4px;padding:6px 10px;border-radius:8px;background:var(--soft);font-size:.86rem;white-space:pre-wrap}
 .lb-list .rowb{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center}
 /* payroll */
+#s-rec{display:flex;flex-direction:column;gap:12px;max-width:980px}
+#s-rec[hidden]{display:none}
+.rc-two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media (max-width:640px){.rc-two{grid-template-columns:1fr}}
+.rc-side{display:flex;flex-direction:column;gap:8px;min-width:0}
+.rc-drop{flex-direction:column;gap:6px;padding:18px 12px;line-height:1.5}
+.rc-drop b{color:var(--ink);font-weight:600}
+.rc-side.over .rc-drop{border-color:var(--ink);background:var(--soft)}
+.rc-side.has .rc-drop{padding:10px 12px;flex-direction:row}
+.rc-drop small{display:block;font-size:.8rem}
+.rc-side.has .rc-drop small{display:inline;margin-inline-start:6px}
+.rc-st{background:var(--paper);border:1px solid var(--rule);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:6px;min-width:0}
+.rc-fn b{font-weight:600;color:var(--ink);word-break:break-all;font-size:.9rem}
+.rc-meta,.rc-msg{margin:0;font-size:.82rem;color:var(--muted)}
+.rc-msg.bad{color:var(--bad)}
+.rc-how{align-self:flex-start;font-size:.74rem;border-radius:999px;padding:2px 10px;border:1px solid var(--rule);color:var(--muted)}
+.rc-how.ok{color:var(--ml-ok);border-color:currentColor}.rc-how.cl{color:var(--ink)}.rc-how.weak{color:var(--warn);border-color:currentColor}
+.rc-acts{display:flex;gap:6px;flex-wrap:wrap}.rc-acts .py-btn{font-size:.8rem;padding:4px 10px}
+.rc-bar{display:flex;align-items:center;gap:10px;font-size:.88rem;color:var(--muted)}
+.rc-bar input{font:inherit;border:1px solid var(--rule);border-radius:8px;background:var(--paper);color:var(--ink);padding:5px 8px}
+.rc-h{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.rc-ok{font-size:.8rem;border-radius:999px;padding:3px 11px;border:1px solid currentColor}
+.rc-ok.ok{color:var(--ml-ok)}.rc-ok.bad{color:var(--bad)}
+.rc-tb{width:100%;border-collapse:collapse;font-size:.92rem}
+.rc-tb td{padding:8px 6px;border-top:1px solid var(--rule);vertical-align:top}
+.rc-tb td small{display:block;color:var(--muted);font-size:.76rem;margin-top:2px}
+.rc-tb td.n,.rc-it td.n{text-align:left;direction:ltr;white-space:nowrap;font-variant-numeric:tabular-nums}
+.rc-tb tr.tot td{font-weight:600;color:var(--ink);background:var(--soft)}
+.rc-tb tr.det td{border-top:0;padding-top:0}
+.rc-d summary{cursor:pointer;font-size:.8rem;color:var(--muted)}
+.rc-do{margin:6px 0;font-size:.82rem;color:var(--ink)}
+.rc-d{overflow-x:auto}
+.rc-it{width:100%;border-collapse:collapse;font-size:.8rem;margin-bottom:4px}
+.rc-it th{text-align:start;font-weight:500;color:var(--muted);padding:3px 6px;border-bottom:1px solid var(--rule)}
+.rc-it td{padding:3px 6px;border-bottom:1px dashed var(--rule)}
+@media (max-width:640px){.rc-it th:nth-child(4),.rc-it td:nth-child(4){display:none}}
+.rc-hint{margin:10px 0 0;font-size:.85rem;color:var(--ink);background:var(--soft);border-radius:10px;padding:9px 12px}
 #s-pay{display:flex;flex-direction:column;gap:12px;max-width:980px}
 #s-pay[hidden]{display:none}
 .py-cos{display:flex;flex-wrap:wrap;gap:8px}
@@ -1207,6 +1244,7 @@ a.ml-btn,a.ml-btn:visited{color:var(--ink);text-decoration:none}
     <button type="button" role="tab" id="m-files" aria-controls="s-files" aria-selected="false"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="M3 7.5A1.5 1.5 0 0 1 4.5 6h4.2l2 2h8.8A1.5 1.5 0 0 1 21 9.5v8A1.5 1.5 0 0 1 19.5 19h-15A1.5 1.5 0 0 1 3 17.5z"/></svg>קבצים</button>
     <button type="button" role="tab" id="m-mail" aria-controls="s-mail" aria-selected="false"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5.5" width="18" height="13" rx="2.5"/><path d="M3.5 7l8.5 6 8.5-6"/></svg>תיבת דואר</button>
     <button type="button" role="tab" id="m-an" aria-controls="s-an" aria-selected="false"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><circle cx="11" cy="14" r="2.6"/><path d="m13 16 2.2 2.2"/></svg>ניתוח</button>
+    <button type="button" role="tab" id="m-rec" aria-controls="s-rec" aria-selected="false"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="7.5" height="16" rx="1.5"/><rect x="13.5" y="4" width="7.5" height="16" rx="1.5"/><path d="M5.5 8.5h2.5M5.5 12h2.5M16 8.5h2.5M16 12h2.5M9.5 16.5h5"/></svg>התאמות</button>
     <button type="button" role="tab" id="m-pay" aria-controls="s-pay" aria-selected="false"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18"/><path d="M7 15h3"/><path d="M8 6V4h8v2"/></svg>שכר</button>
     <button type="button" role="tab" id="m-lab" aria-controls="s-lab" aria-selected="false"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3h6M10 3v6l-5.5 9.5A1.7 1.7 0 0 0 6 21h12a1.7 1.7 0 0 0 1.5-2.5L14 9V3"/><path d="M7.5 15h9"/></svg>מעבדה</button>
   </nav>
@@ -1447,6 +1485,15 @@ a.ml-btn,a.ml-btn:visited{color:var(--ink);text-decoration:none}
     </div>
     <div class="an-sum" id="anSum" hidden></div>
     <div class="an-cards" id="anCards"></div>
+  </section>
+  <section class="section rc" id="s-rec" role="tabpanel" aria-labelledby="m-rec" hidden>
+    <div class="an-head"><h2>התאמת כרטסות</h2><p class="hm-hint">מעלים את הכרטסת של הלקוח או הספק אצלנו ואת הכרטסת שלו אצלם, ומהדק מתאים חשבוניות ושיקים, מוצא שיקים דחויים וחשבוניות חסרות, ובונה טבלת התאמה. הקבצים נקראים במחשב שלך, ו־Claude נכנס רק כשקובץ לא נקרא טוב.</p></div>
+    <div class="rc-two">
+      <div class="rc-side" id="rc-a"><label class="lb-drop rc-drop"><input type="file" id="rc-a-f" accept=".pdf,.xlsx,.xls,.xlsm,.csv,image/*" hidden><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg><span><b>הכרטסת אצלנו</b> <small>PDF, Excel או CSV</small></span></label><div class="rc-st" id="rc-a-st" hidden></div></div>
+      <div class="rc-side" id="rc-b"><label class="lb-drop rc-drop"><input type="file" id="rc-b-f" accept=".pdf,.xlsx,.xls,.xlsm,.csv,image/*" hidden><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg><span><b>הכרטסת אצלם</b> <small>מה שהספק או הלקוח שלח</small></span></label><div class="rc-st" id="rc-b-st" hidden></div></div>
+    </div>
+    <div class="rc-bar" id="rcBar" hidden><label for="rcEnd">התאמה ליום</label><input type="date" id="rcEnd"></div>
+    <div id="rcRes" hidden></div>
   </section>
   <section class="section py" id="s-pay" role="tabpanel" aria-labelledby="m-pay" hidden>
     <div class="an-head"><h2>שכר</h2><p class="hm-hint">לכל חברה אופן חישוב משלה. בוחרים חברה, מעלים את קובץ הנוכחות, ומהדק מפצל את השעות לפי הכללים שלה: רגילות, 125%, 150% ומנוחה, גם בשעות עשרוניות לתוכנת השכר. הקבצים נשארים במחשב שלך.</p></div>
@@ -1936,8 +1983,8 @@ window.__nf=normalizeFile;
   let lastFiles='join';
   function show(t){
     if(t==='home'||t==='mail'||t==='lab'||!t) t='join';
-    const sec=(!t||t==='home')?'home':t==='tasks'?'tasks':t==='mail'?'mail':t==='lab'?'lab':t==='an'?'an':t==='pay'?'pay':'files';
-    ['home','files','tasks','mail','an','pay','lab'].forEach(k=>{$('s-'+k).hidden=k!==sec;$('m-'+k).setAttribute('aria-selected',String(k===sec));});
+    const sec=(!t||t==='home')?'home':t==='tasks'?'tasks':t==='mail'?'mail':t==='lab'?'lab':t==='an'?'an':t==='pay'?'pay':t==='rec'?'rec':'files';
+    ['home','files','tasks','mail','an','pay','rec','lab'].forEach(k=>{$('s-'+k).hidden=k!==sec;$('m-'+k).setAttribute('aria-selected',String(k===sec));});
     if(sec!=='files'){ document.body.dataset.tab=sec; ['merge','convert','edit','sign'].forEach(k=>{$('p-'+k).hidden=true;}); return; }
     const key=t==='files'||t==='convert'?'convert':t==='pages'?'edit':t==='sign'?'sign':'merge';
     lastFiles=t&&key!=='merge'?t:'join';
@@ -1949,6 +1996,7 @@ window.__nf=normalizeFile;
   $('m-tasks').addEventListener('click',()=>{location.hash='tasks';show('tasks');});
   $('m-mail').addEventListener('click',()=>{location.hash='mail';show('mail');});
   $('m-an').addEventListener('click',()=>{location.hash='an';show('an');});
+  $('m-rec').addEventListener('click',()=>{location.hash='rec';show('rec');});
   $('m-pay').addEventListener('click',()=>{location.hash='pay';show('pay'); if(window.__mhPay) window.__mhPay.open();});
   $('m-lab').addEventListener('click',()=>{location.hash='lab';show('lab'); if(window.__mhLab) window.__mhLab.load(true);});
   $('t-merge').addEventListener('click',()=>{location.hash='join';show('join');});
@@ -5019,6 +5067,329 @@ window.__nf=normalizeFile;
   async function open(){ if(!loaded){ load(); loaded=true; } if(!cur&&cos[0]) cur=cos[0].id; drawCos(); drawCo(); await pull(); if(!cur&&cos[0]) cur=cos[0].id; drawCos(); if(!results) drawCo(); }
   window.__mhPay={open,engine:{payShift,payPerson,readSheet}};
   if(location.hash==='#pay') open();
+})();
+</script>
+<script>
+/* Mahdek ledger reconciliation engine (pure functions, no DOM). */
+var MhRec=(function(){
+  const MONEY=/^\(?-?\d{1,3}(?:,\d{3})*\.\d{2}\)?-?$|^\(?-?\d+\.\d{2}\)?-?$/;
+  const DATE=/^(\d{1,2})[\/.](\d{1,2})[\/.](\d{2}|\d{4})$/;
+  const r2=n=>Math.round(n*100)/100;
+  const eq=(a,b)=>Math.abs(a-b)<0.011;
+  function money(s){ s=String(s).trim(); if(!MONEY.test(s)) return null; let neg=/^\(.*\)$/.test(s)||/^-|-$/.test(s.replace(/[()]/g,'')); const v=parseFloat(s.replace(/[(),\-]/g,'')); return neg?-v:v; }
+  function date(s){ const m=String(s).trim().match(DATE); if(!m) return null; let d=+m[1],mo=+m[2],y=+m[3]; if(y<100) y+=2000; if(mo<1||mo>12||d<1||d>31||y<1990||y>2100) return null; return y*10000+mo*100+d; }
+  const dstr=n=>n?String(n%100).padStart(2,'0')+'/'+String(Math.floor(n/100)%100).padStart(2,'0')+'/'+Math.floor(n/10000):'';
+  function days(n){ return n?Date.UTC(Math.floor(n/10000),Math.floor(n/100)%100-1,n%100)/864e5:0; }
+  function serial(v){ const d=new Date(Date.UTC(1899,11,30)+v*864e5); return d.getUTCFullYear()*10000+(d.getUTCMonth()+1)*100+d.getUTCDate(); }
+
+  /* ---- type of a line from its words ---- */
+  const KW={
+    credit:/זיכוי|הנחה|הנחת|החזר סחורה|(^|\s)IK\d|(^|\s)CN\d/i,
+    pay:/שיק|ש"ק|צ'ק|צ׳ק|(^|\s)צק|(^|\s)שק(\s|$)|העב|הפקדה|קבלה|(^|\s)RC\d|פריסת|בנק|קופה|מזומן|אשראי|תשלום|ויזה|ישראכרט|החזרת/i,
+    inv:/חשבונית|(^|\s)חן(\s|$|-)|(^|\s)IN\d|הכנסות|קניות|מכירות|חש"מ/i
+  };
+  function kind(text){ if(KW.credit.test(text)) return 'credit'; if(KW.pay.test(text)) return 'pay'; if(KW.inv.test(text)) return 'inv'; return ''; }
+  function label(words){ // words in reading order -> {no, desc}
+    const heb=w=>/[א-ת]/.test(w)&&!/^ש"ח$|^ש״ח$/.test(w);
+    const i=words.findIndex(heb); let no='';
+    const pick=w=>/\d{3,}/.test(w)&&date(w)==null&&money(w)==null;
+    const alnum=words.find(w=>/^[A-Z]{1,3}\d{5,}$/i.test(w));
+    const cheq=words.find(w=>/^0+\d{4,}$/.test(w));
+    if(alnum) no=alnum; else if(i>0&&/\d{2,}/.test(words[i-1])&&date(words[i-1])==null&&money(words[i-1])==null) no=words[i-1]; else { const w=words.find(pick); no=w||''; }
+    const desc=words.filter(heb).join(' ').replace(/\s+/g,' ').trim();
+    return {no,desc,cheq:cheq?cheq.replace(/^0+/,''):''};
+  }
+  function refsOf(tokens){ const out=[]; tokens.forEach(t=>{ const s=String(t).trim(); if(!s||date(s)!=null||money(s)!=null) return; const m=s.match(/\d{3,}/g); if(m) m.forEach(x=>out.push(x.replace(/^0+/,'')||'0')); }); return out; }
+
+  /* ---- PDF: text items -> rows ---- */
+  function fromItems(items){
+    const byPage={};
+    items.forEach(it=>{ (byPage[it.p]=byPage[it.p]||[]).push(it); });
+    const lines=[];
+    Object.keys(byPage).map(Number).sort((a,b)=>a-b).forEach(p=>{
+      const its=byPage[p].slice().sort((a,b)=>b.y-a.y);
+      let cur=null;
+      its.forEach(it=>{ if(cur&&Math.abs(cur.y-it.y)<=2.2){ cur.items.push(it); } else { cur={p,y:it.y,items:[it]}; lines.push(cur); } });
+    });
+    lines.forEach(l=>{ l.items.sort((a,b)=>b.x-a.x); l.text=l.items.map(i=>i.s).join(' '); l.dates=l.items.filter(i=>date(i.s)!=null); l.money=l.items.filter(i=>money(i.s)!=null); });
+    const isHead=t=>/מתאריך|נכון לתקופה|תאריך מ\.\.עד|הופק|עמוד \d|סה"כ|סה״כ|מספר תנועות/.test(t);
+    let opening=null;
+    lines.forEach(l=>{ if(opening==null&&/יתרת פתיחה|יתרה קודמת|יתרה מועברת/.test(l.text)){ const m=l.money.length?l.money:lines.filter(o=>o.p===l.p&&Math.abs(o.y-l.y)<=4).flatMap(o=>o.money); if(m.length) opening=money(m[m.length-1].s); } });
+    // header x of debit/credit columns (for files without a balance column)
+    let xDebit=null,xCredit=null;
+    lines.forEach(l=>l.items.forEach(i=>{ if(xDebit==null&&/^חובה$/.test(i.s.trim())) xDebit=i.x+i.w/2; if(xCredit==null&&/^זכות$/.test(i.s.trim())) xCredit=i.x+i.w/2; }));
+    const main=lines.filter(l=>l.dates.length&&l.money.length&&!isHead(l.text)&&!/יתרת פתיחה/.test(l.text));
+    const extra=new Map(); main.forEach(m=>extra.set(m,[]));
+    const openLines=lines.filter(l=>/יתרת פתיחה|יתרה קודמת|יתרה מועברת/.test(l.text)); const openY=new Set(openLines.map(l=>l.p+':'+Math.round(l.y)));
+    lines.forEach(l=>{ if(main.includes(l)||isHead(l.text)||openLines.includes(l)||[...openY].some(k=>{const [p,y]=k.split(':');return +p===l.p&&Math.abs(+y-l.y)<=3&&!l.dates.length;})) return; let best=null,bd=13; main.forEach(m=>{ if(m.p!==l.p) return; const d=Math.abs(m.y-l.y); if(d<bd){bd=d;best=m;} }); if(best) extra.get(best).push(l); });
+    const raw=main.map(l=>{
+      const all=[l,...extra.get(l)].flatMap(x=>x.items);
+      const words=all.filter(i=>money(i.s)==null&&date(i.s)==null).map(i=>i.s);
+      const mons=l.money.slice().sort((a,b)=>a.x-b.x); // left to right
+      const lw=l.items.filter(i=>money(i.s)==null&&date(i.s)==null).map(i=>i.s);
+      return { date:date(l.dates[0].s), vdate:l.dates[1]?date(l.dates[1].s):null, mons:mons.map(i=>({v:money(i.s),x:i.x+i.w/2})), text:words.join(' '), lab:label(lw.concat(words.filter(w=>!lw.includes(w)))), refs:refsOf(all.filter(i=>money(i.s)==null&&date(i.s)==null).map(i=>i.s)) };
+    });
+    return finish(raw,opening,{xDebit,xCredit});
+  }
+
+  /* decide signed movement: prefer a running-balance column (leftmost money), else debit/credit columns */
+  function finish(raw,opening,cols){
+    // balance mode
+    let prev=opening, ok=0, tried=0;
+    const tryBal=raw.map(r=>{ if(r.mons.length<2) return null; const bal=r.mons[0].v; const amts=r.mons.slice(1).map(m=>m.v); let d=null;
+      if(prev!=null){ tried++; const dd=r2(bal-prev); if(amts.some(a=>eq(Math.abs(a),Math.abs(dd)))){ ok++; d=dd; } else d=dd; }
+      prev=bal; return {bal,d,amt:Math.abs(amts[amts.length-1])}; });
+    const balMode=tried>=2&&ok/tried>=0.8;
+    const rows=[]; let run=opening!=null?opening:0, chain=0, chainN=0;
+    raw.forEach((r,i)=>{
+      let delta=null, bal=null;
+      if(balMode&&tryBal[i]){ bal=tryBal[i].bal; delta=tryBal[i].d; if(delta==null){ // first row without opening
+          const a=tryBal[i].amt; const nxt=tryBal.slice(i+1).find(Boolean); delta=a; if(opening==null) opening=r2(bal-a); }
+        chainN++; if(eq(Math.abs(delta),tryBal[i].amt)) chain++; }
+      else if(cols.xDebit!=null&&cols.xCredit!=null){ const a=r.mons.find(m=>Math.abs(m.x-cols.xDebit)<Math.abs(m.x-cols.xCredit)); const c=r.mons.find(m=>Math.abs(m.x-cols.xCredit)<=Math.abs(m.x-cols.xDebit)); delta=r2((a?a.v:0)-(c?c.v:0)); chainN++; chain++; }
+      else { const m=r.mons[r.mons.length-1]; delta=m?m.v:0; chainN++; }
+      run=r2(run+delta); const k=kind(r.text+' '+r.refs.join(' ')); rows.push({date:r.date,vdate:r.vdate,delta,bal:bal!=null?bal:run,text:r.text,no:k==='pay'&&r.lab.cheq?r.lab.cheq:r.lab.no,desc:r.lab.desc,refs:r.refs,kind:k});
+    });
+    if(opening==null) opening=0;
+    return {opening, rows, quality: chainN?chain/chainN:0, mode:balMode?'balance':'columns'};
+  }
+
+  /* ---- Excel / CSV: array of arrays ---- */
+  function fromSheet(aoa){
+    const norm=v=>v==null?'':String(v).replace(/\s+/g,' ').trim();
+    let h=-1;
+    for(let i=0;i<Math.min(aoa.length,40);i++){ const r=(aoa[i]||[]).map(norm); if(r.some(c=>/תאריך|date/i.test(c))&&r.some(c=>/חובה|זכות|סכום|יתרה|debit|credit|amount|balance/i.test(c))){ h=i; break; } }
+    if(h<0) return null;
+    const H=aoa[h].map(norm), col=re=>H.findIndex(c=>re.test(c));
+    const cDate=H.findIndex(c=>/תאריך|date/i.test(c)&&!/ערך|value/i.test(c)), cV=col(/ערך|value/i);
+    const cDeb=col(/^חובה$|debit/i), cCre=col(/^זכות$|credit/i), cAmt=col(/סכום|חובה ?\/ ?זכות|amount/i), cBal=col(/יתרה|balance/i);
+    const cDesc=col(/פרטים|תאור|תיאור|description|details/i);
+    const refCols=H.map((c,i)=>/אסמ|אסמכתא|מס'|מספר|שיק|ref|doc/i.test(c)?i:-1).filter(i=>i>=0);
+    const num=v=>{ if(typeof v==='number') return v; const m=money(norm(v).replace(/[₪\s]/g,'')); if(m!=null) return m; const f=parseFloat(norm(v).replace(/[,₪\s]/g,'')); return isFinite(f)?f:null; };
+    const dt=v=>typeof v==='number'?(v>20000&&v<80000?serial(v):null):v instanceof Date?v.getFullYear()*10000+(v.getMonth()+1)*100+v.getDate():date(norm(v).split(' ')[0]);
+    let opening=null; const raw=[];
+    for(let i=h+1;i<aoa.length;i++){
+      const r=aoa[i]||[]; const line=r.map(norm).join(' ');
+      if(/יתרת פתיחה|יתרה קודמת/.test(line)){ const vals=r.map(num).filter(v=>v!=null); if(vals.length) opening=vals[vals.length-1]; continue; }
+      const d=cDate>=0?dt(r[cDate]):null; if(!d) continue; if(/סה"כ|סה״כ|total/i.test(line)) continue;
+      const deb=cDeb>=0?num(r[cDeb]):null, cre=cCre>=0?num(r[cCre]):null, amt=cAmt>=0?num(r[cAmt]):null, bal=cBal>=0?num(r[cBal]):null;
+      const text=[cDesc>=0?norm(r[cDesc]):'',...r.map(norm).filter((c,j)=>j!==cDesc&&!refCols.includes(j)&&/[א-תa-z]/i.test(c))].join(' ').trim();
+      const rv=refCols.map(j=>norm(r[j])).filter(Boolean);
+      raw.push({date:d,vdate:cV>=0?dt(r[cV]):null,deb,cre,amt,bal,text,no:rv.find(v=>/\d{3,}/.test(v))||rv[0]||'',desc:cDesc>=0?norm(r[cDesc]):text,refs:refsOf(rv)});
+    }
+    const rows=[]; let prev=opening, run=opening||0;
+    raw.forEach(x=>{
+      let delta;
+      if(x.deb!=null||x.cre!=null) delta=r2((x.deb||0)-(x.cre||0));
+      else if(x.bal!=null&&prev!=null&&x.amt!=null) delta=r2(x.bal-prev);
+      else delta=x.amt||0;
+      if(x.bal!=null&&prev==null&&opening==null){ opening=r2(x.bal-delta); run=opening; }
+      run=r2(run+delta); prev=x.bal!=null?x.bal:run;
+      rows.push({date:x.date,vdate:x.vdate,delta,bal:x.bal!=null?x.bal:run,text:x.text,no:x.no,desc:x.desc,refs:x.refs,kind:kind(x.text+' '+x.refs.join(' '))});
+    });
+    return {opening:opening||0, rows, quality:1, mode:'sheet'};
+  }
+
+  /* ---- Claude's reading: {opening, rows:[{date,value_date,number,details,debit,credit,balance}]} ---- */
+  function fromJson(j){
+    if(!j||!Array.isArray(j.rows)) return null;
+    const aoa=[['תאריך','תאריך ערך','אסמכתא','פרטים','חובה','זכות','יתרה']];
+    if(j.opening!=null) aoa.push(['','','','יתרת פתיחה','','',j.opening]);
+    j.rows.forEach(r=>aoa.push([r.date||'',r.value_date||'',r.number||'',r.details||'',r.debit==null?'':r.debit,r.credit==null?'':r.credit,r.balance==null?'':r.balance]));
+    const L=fromSheet(aoa); if(L) L.mode='claude'; return L;
+  }
+
+  /* ---- reconciliation ---- */
+  function refMatch(a,b){ for(const x of a.refs) for(const y of b.refs){ const s=x.length<=y.length?x:y, l=x.length<=y.length?y:x; if(s.length>=3&&l.endsWith(s)) return true; } return false; }
+  function fill(L){ // unknown kinds take the kind most common for their sign
+    const by={}; L.rows.forEach(r=>{ if(r.kind&&r.kind!=='credit'){ const k=(r.delta>0?'+':'-')+r.kind; by[k]=(by[k]||0)+1; } });
+    const invSign=(by['+inv']||0)+(by['-pay']||0)>=(by['-inv']||0)+(by['+pay']||0)?1:-1;
+    L.invSign=invSign;
+    L.rows.forEach(r=>{ if(!r.kind) r.kind=(Math.sign(r.delta)===invSign)?'inv':'pay'; });
+  }
+  function balAt(L,end){ let b=L.opening; L.rows.forEach(r=>{ if(r.date<=end) b=r2(b+r.delta); }); return b; }
+  function reconcile(A,B,end){
+    fill(A); fill(B);
+    const As=A.rows.filter(r=>r.date<=end), Bs0=B.rows.filter(r=>r.date<=end);
+    // orientation: which sign of B mirrors A best
+    const score=s=>{ let n=0; As.forEach(a=>{ if(Bs0.some(b=>eq(a.delta,s*b.delta)&&refMatch(a,b))) n+=2; else if(Bs0.some(b=>eq(a.delta,s*b.delta))) n++; }); return n; };
+    const s=score(1)>=score(-1)?1:-1;
+    const Bs=Bs0.map(r=>({...r,delta:r2(s*r.delta)}));
+    const usedA=new Set(), usedB=new Set(), pairs=[];
+    const pass=(test)=>{ const c=[]; As.forEach((a,i)=>{ if(usedA.has(i)) return; Bs.forEach((b,j)=>{ if(usedB.has(j)||!eq(a.delta,b.delta)) return; const t=test(a,b); if(t!==false) c.push([t,i,j]); }); });
+      c.sort((x,y)=>x[0]-y[0]).forEach(([t,i,j])=>{ if(usedA.has(i)||usedB.has(j)) return; usedA.add(i); usedB.add(j); pairs.push([As[i],Bs[j]]); }); };
+    const gap=(a,b)=>Math.abs(days(a.date)-days(b.kind==='pay'&&b.vdate?b.vdate:b.date));
+    pass((a,b)=>refMatch(a,b)?gap(a,b):false);
+    const late=b=>b.kind==='pay'&&b.vdate&&b.vdate>end;
+    pass((a,b)=>!late(b)&&gap(a,b)<=35?gap(a,b):false);
+    pass((a,b)=>!late(b)&&a.kind===b.kind&&(a.kind!=='pay'||gap(a,b)<=70)?gap(a,b):false);
+    const onlyA=As.filter((_,i)=>!usedA.has(i)), onlyB=Bs.filter((_,j)=>!usedB.has(j));
+    const balA=balAt(A,end), balB=r2(s*balAt(B,end)), openA=A.opening, openB=r2(s*B.opening);
+    const sum=a=>r2(a.reduce((t,r)=>t+r.delta,0));
+    const g={
+      bLate:onlyB.filter(r=>r.kind==='pay'&&r.vdate&&r.vdate>end),
+      bInv:onlyB.filter(r=>r.kind==='inv'),
+      bCredit:onlyB.filter(r=>r.kind==='credit'),
+      bPay:onlyB.filter(r=>r.kind==='pay'&&!(r.vdate&&r.vdate>end)),
+      aInv:onlyA.filter(r=>r.kind==='inv'),
+      aCredit:onlyA.filter(r=>r.kind==='credit'),
+      aPay:onlyA.filter(r=>r.kind==='pay')
+    };
+    const lines=[
+      {k:'bLate',items:g.bLate},{k:'bInv',items:g.bInv},{k:'bCredit',items:g.bCredit},{k:'bPay',items:g.bPay},
+      {k:'aInv',items:g.aInv,neg:true},{k:'aCredit',items:g.aCredit,neg:true},{k:'aPay',items:g.aPay,neg:true}
+    ].map(x=>({...x,sum:x.neg?r2(-sum(x.items)):sum(x.items)})).filter(x=>x.items.length);
+    const openDiff=r2(openB-openA);
+    const check=r2(balA+lines.reduce((t,x)=>t+x.sum,0)+openDiff-balB);
+    // hint: payments only in our books + their payment reversals usually sit in their opening balance
+    const prior=r2(openDiff-sum(g.aPay)+sum(g.bPay));
+    return {s,end,balA,balB,openA,openB,openDiff,lines,pairs:pairs.length,onlyA,onlyB,check,prior,invSignA:A.invSign};
+  }
+  return {fromItems,fromSheet,fromJson,reconcile,money,date,dstr,r2,balAt};
+})();
+window.MhRec=MhRec;
+
+(function(){
+  /* ---- התאמות: two ledgers (ours and theirs) -> a reconciliation table. Read in this browser; Claude only when a file can't be read here. ---- */
+  const R=window.MhRec, $=id=>document.getElementById(id);
+  const TOK='mahdek.mail.token', tok=()=>{ try{ return localStorage.getItem(TOK)||''; }catch(_){ return ''; } };
+  const el=(tag,cls,txt)=>{ const e=document.createElement(tag); if(cls) e.className=cls; if(txt!=null) e.textContent=txt; return e; };
+  const fmt=n=>{ const v=Math.abs(n).toLocaleString('he-IL',{minimumFractionDigits:2,maximumFractionDigits:2}); return n<-0.004?'('+v+')':v; };
+  const S={a:null,b:null}; let res=null, endTouched=false;
+  let server=null;
+  async function serverUrl(){ if(server!==null) return server; try{ const r=await fetch('data/server.json',{cache:'no-store'}); const j=r.ok?await r.json():null; server=j&&/^https:\/\/[a-z0-9.-]+\.workers\.dev$/.test(j.url)?j.url:''; }catch(_){ server=''; } return server; }
+  const ext=f=>(f.name.split('.').pop()||'').toLowerCase();
+  const isPdf=f=>f.type==='application/pdf'||ext(f)==='pdf', isImg=f=>/^image\//.test(f.type), isSheet=f=>['xlsx','xls','csv','xlsm'].includes(ext(f));
+
+  async function pdfItems(f){
+    await window.__mhNeed('pdfjs');
+    const pdf=await window.pdfjsLib.getDocument({data:new Uint8Array(await f.arrayBuffer())}).promise; const out=[];
+    for(let p=1;p<=pdf.numPages;p++){ const pg=await pdf.getPage(p); const tc=await pg.getTextContent();
+      tc.items.forEach(it=>{ if(it.str&&it.str.trim()) out.push({p,x:it.transform[4],y:it.transform[5],w:it.width||0,s:it.str}); }); }
+    return out;
+  }
+  async function sheetLedger(f){
+    await window.__mhNeed('xlsx'); const wb=window.XLSX.read(new Uint8Array(await f.arrayBuffer()),{type:'array'});
+    for(const n of wb.SheetNames){ const L=R.fromSheet(window.XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,raw:true,defval:''})); if(L&&L.rows.length) return L; }
+    return null;
+  }
+  const b64=f=>new Promise((res,rej)=>{ const r=new FileReader(); r.onload=()=>res(String(r.result).split(',')[1]); r.onerror=rej; r.readAsDataURL(f); });
+  const ERR={auth:'השרת לא אישר את המפתח של המחשב הזה.',no_key:'לשרת עוד אין מפתח של Claude.',too_big:'הקובץ גדול מדי בשביל Claude.',type:'Claude קורא רק PDF ותמונות.'};
+  async function claudeLedger(f){
+    const url=await serverUrl(); if(!url) throw new Error('השרת של מהדק עוד לא מחובר, אז Claude לא זמין כאן.');
+    if(!tok()) throw new Error('חסר המפתח של מהדק במחשב הזה.');
+    const mime=isPdf(f)?'application/pdf':(f.type||'image/jpeg');
+    const r=await fetch(url+'/ledger',{method:'POST',headers:{Authorization:'Bearer '+tok(),'X-Mime':mime,'Content-Type':'text/plain'},body:await b64(f)});
+    const j=await r.json().catch(()=>({}));
+    if(!r.ok||!j.result) throw new Error(ERR[j.error]||(j.error==='claude'?'Claude לא ענה. אולי נגמר הקרדיט בחשבון ה־API.':'Claude לא הצליח לקרוא את הכרטסת.'));
+    const L=R.fromJson(j.result); if(!L||!L.rows.length) throw new Error('Claude לא מצא תנועות בקובץ.'); return L;
+  }
+
+  async function load(side,f,forceClaude){
+    S[side]={f,busy:true,msg:forceClaude?'Claude קורא את הכרטסת…':'קורא את הכרטסת…'}; drawSide(side); hideRes();
+    try{
+      let L=null, how='local', note='';
+      if(!forceClaude){
+        if(isSheet(f)) L=await sheetLedger(f);
+        else if(isPdf(f)) L=R.fromItems(await pdfItems(f));
+        else if(!isImg(f)) throw new Error('סוג קובץ לא נתמך. מעלים PDF, Excel או CSV.');
+      }
+      const weak=!L||L.rows.length<2||L.quality<0.7;
+      if(forceClaude||(weak&&(isPdf(f)||isImg(f)))){
+        try{ S[side].msg='Claude קורא את הכרטסת…'; drawSide(side); L=await claudeLedger(f); how='claude'; }
+        catch(e){ if(!L||!L.rows.length) throw e; note=e.message; }
+      }
+      if(!L||!L.rows.length) throw new Error('לא מצאתי תנועות בקובץ. אם זה Excel, ודאו שיש בו עמודות תאריך וחובה/זכות.');
+      S[side]={f,L,how,note,weak:L.quality<0.7&&how==='local'};
+    }catch(e){ S[side]={f,err:e.message||'לא הצלחתי לקרוא את הקובץ.'}; }
+    drawSide(side); if(S.a&&S.a.L&&!endTouched) $('rcEnd').value=defEnd(); run();
+  }
+
+  function defEnd(){ const rows=S.a.L.rows; const last=Math.max(...rows.map(r=>r.date)); const y=Math.floor(last/10000), m=Math.floor(last/100)%100;
+    const n=m===12?y*10000+1231:last; return Math.floor(n/10000)+'-'+String(Math.floor(n/100)%100).padStart(2,'0')+'-'+String(n%100).padStart(2,'0'); }
+  const endNum=()=>{ const v=$('rcEnd').value; return v?+v.replace(/-/g,''):99991231; };
+
+  function drawSide(side){
+    const box=$('rc-'+side+'-st'), x=S[side]; box.textContent=''; box.hidden=!x;
+    $('rc-'+side).classList.toggle('has',!!x);
+    if(!x) return;
+    const h=el('div','rc-fn'); h.appendChild(el('b',null,x.f.name)); box.appendChild(h);
+    if(x.busy){ box.appendChild(el('p','rc-msg',x.msg)); return; }
+    if(x.err){ box.appendChild(el('p','rc-msg bad',x.err)); }
+    if(x.L){ const L=x.L, ds=L.rows.map(r=>r.date), close=R.balAt(L,99991231);
+      const p=el('p','rc-meta'); p.textContent=`${L.rows.length} תנועות · ${R.dstr(Math.min(...ds))} עד ${R.dstr(Math.max(...ds))} · פתיחה ${fmt(L.opening)} · סגירה ${fmt(close)}`; box.appendChild(p);
+      const t=el('span','rc-how '+(x.how==='claude'?'cl':x.weak?'weak':'ok'),x.how==='claude'?'נקרא עם Claude':x.weak?'נקרא במחשב, לא בטוח':'נקרא במחשב'); box.appendChild(t);
+      if(x.note) box.appendChild(el('p','rc-msg',x.note)); }
+    const acts=el('div','rc-acts');
+    if(isPdf(x.f)||isImg(x.f)){ const b=el('button','py-btn','קריאה עם Claude'); b.type='button'; b.title='כשהקריאה במחשב לא מדויקת, Claude קורא את הקובץ (עולה קרדיט)'; b.onclick=()=>load(side,x.f,true); acts.appendChild(b); }
+    const rm=el('button','py-btn','הסרה'); rm.type='button'; rm.onclick=()=>{ S[side]=null; drawSide(side); hideRes(); }; acts.appendChild(rm);
+    box.appendChild(acts);
+  }
+
+  const TXT={
+    bLate:['תשלומים דחויים שהם רשמו לפני הפירעון','הפרש עיתוי: שיקים שאצלם נרשמו כשהתקבלו, ואצלנו ייפרעו אחרי תאריך ההתאמה. לא צריך לתקן.'],
+    bInv:['חשבוניות שרשומות אצלם וחסרות אצלנו','לחפש אצלנו לפי הסכום (אולי נרשמו בכרטיס אחר). אם לא נמצאו, לבקש העתקים ולרשום.'],
+    bCredit:['זיכויים שרשומים אצלם וחסרים אצלנו','לבקש את חשבוניות הזיכוי ולרשום.'],
+    bPay:['תשלומים או ביטולי תשלום שרשומים רק אצלם','למשל שיק שחזר או נשלף. לבדוק מול הבנק.'],
+    aInv:['חשבוניות שרשומות רק אצלנו','לבדוק את המסמך: אולי חשבונית של ספק אחר שנרשמה בכרטיס הזה, או רישום כפול.'],
+    aCredit:['זיכויים שרשומים רק אצלנו','לבקש מהם לרשום את הזיכוי, או לבדוק שהוא שייך לכרטיס הזה.'],
+    aPay:['תשלומים שרשומים רק אצלנו','לרוב שיקים שהם רשמו כבר בתקופה הקודמת (בתוך יתרת הפתיחה שלהם). אחרת, לשלוח להם אסמכתא.']
+  };
+  const state=(v,inv)=>Math.abs(v)<0.01?'מאוזן':Math.sign(v)===inv?'חשבוניות פתוחות':'שולם יותר מהחשבוניות';
+  function hideRes(){ res=null; $('rcRes').hidden=true; $('rcRes').textContent=''; }
+  function run(){
+    if(!(S.a&&S.a.L&&S.b&&S.b.L)){ hideRes(); $('rcBar').hidden=!(S.a&&S.a.L); return; }
+    $('rcBar').hidden=false;
+    res=R.reconcile(S.a.L,S.b.L,endNum()); draw();
+  }
+  function itemsTable(items){
+    const t=el('table','rc-it'), hd=t.createTHead().insertRow(); ['תאריך','ערך','מס׳','פרטים','סכום'].forEach(h=>{ const c=el('th',null,h); c.scope='col'; hd.appendChild(c); });
+    const tb=t.createTBody(); items.forEach(r=>{ const tr=tb.insertRow(); [R.dstr(r.date),r.vdate&&r.vdate!==r.date?R.dstr(r.vdate):'',r.no||'',r.desc||r.text||'',fmt(r.delta)].forEach((v,i)=>{ const c=tr.insertCell(); c.textContent=v; if(i===4) c.className='n'; }); });
+    return t;
+  }
+  function draw(){
+    const box=$('rcRes'); box.textContent=''; box.hidden=false; const x=res, inv=x.invSignA;
+    const card=el('section','py-card rc-card');
+    const h=el('div','rc-h'); h.appendChild(el('h3',null,'טבלת ההתאמה ליום '+R.dstr(x.end)));
+    const ok=el('span','rc-ok '+(Math.abs(x.check)<0.01?'ok':'bad'),Math.abs(x.check)<0.01?'ההתאמה סגורה':'יש הפרש של '+fmt(x.check)); h.appendChild(ok); card.appendChild(h);
+    card.appendChild(el('p','sub',`${x.pairs} תנועות הותאמו אוטומטית. הסכומים בכיוון של הכרטסת שלנו.`));
+    const tbl=el('table','rc-tb'), tb=tbl.createTBody();
+    const row=(label,sub,v,cls)=>{ const tr=tb.insertRow(); if(cls) tr.className=cls; const a=tr.insertCell(); a.appendChild(el('span',null,label)); if(sub) a.appendChild(el('small',null,sub)); const b=tr.insertCell(); b.className='n'; b.textContent=fmt(v); return tr; };
+    row('יתרה בכרטסת שלנו',state(x.balA,inv),x.balA,'tot');
+    x.lines.forEach(l=>{ const tr=row((l.sum>=0?'➕ ':'➖ ')+TXT[l.k][0],l.items.length+' תנועות',l.sum);
+      const d=el('details','rc-d'); const s=el('summary',null,'פירוט ומה לעשות'); d.appendChild(s); d.appendChild(el('p','rc-do',TXT[l.k][1])); d.appendChild(itemsTable(l.items));
+      const tr2=tb.insertRow(); tr2.className='det'; const c=tr2.insertCell(); c.colSpan=2; c.appendChild(d); });
+    if(Math.abs(x.openDiff)>=0.01) row((x.openDiff>=0?'➕ ':'➖ ')+'הפרש ביתרות הפתיחה',`פתיחה אצלנו ${fmt(x.openA)} · אצלם ${fmt(x.openB)}`,x.openDiff);
+    row('יתרה בכרטסת שלהם',state(x.balB,inv),x.balB,'tot');
+    card.appendChild(tbl);
+    if(Math.abs(x.openDiff)>=0.01&&x.lines.some(l=>l.k==='aPay'||l.k==='bPay')){
+      const p=el('p','rc-hint'); p.textContent=Math.abs(x.prior)<0.01?'התשלומים שרשומים רק אצלנו מסבירים את כל הפרש הפתיחה: הם נרשמו אצלם בתקופה הקודמת. אין הפרש משנים קודמות.':`אחרי קיזוז התשלומים שרשומים רק אצלנו (כנראה נרשמו אצלם בתקופה הקודמת) מהפרש הפתיחה, נשארים ${fmt(x.prior)} לבירור מול הכרטסות של התקופה הקודמת.`; card.appendChild(p); }
+    const fix=x.lines.filter(l=>['bInv','bCredit','aInv'].includes(l.k)).reduce((t,l)=>t+l.sum,0);
+    if(Math.abs(fix)>=0.01){ const after=R.r2(x.balA+fix); card.appendChild(el('p','rc-hint',`אחרי תיקון החשבוניות והזיכויים, היתרה אצלנו תהיה ${fmt(after)} (${state(after,inv)}).`)); }
+    const acts=el('div','py-acts'); const ex=el('button','py-btn dark','הורדה לאקסל'); ex.type='button'; ex.onclick=toExcel; acts.appendChild(ex); card.appendChild(acts);
+    box.appendChild(card);
+  }
+  async function toExcel(){
+    const x=res; if(!x) return; await window.__mhNeed('xlsx'); const X=window.XLSX;
+    const n=v=>Math.round(v*100)/100;
+    const a=[['התאמת כרטסות ליום '+R.dstr(x.end)],['הכרטסת שלנו',S.a.f.name],['הכרטסת שלהם',S.b.f.name],[],['','סכום'],['יתרה בכרטסת שלנו',n(x.balA)]];
+    x.lines.forEach(l=>a.push([TXT[l.k][0],n(l.sum)]));
+    if(Math.abs(x.openDiff)>=0.01) a.push(['הפרש ביתרות הפתיחה',n(x.openDiff)]);
+    a.push(['יתרה בכרטסת שלהם',n(x.balB)],['בדיקה (צריך להיות 0)',n(x.check)],[]);
+    x.lines.forEach(l=>{ a.push([TXT[l.k][0]],['תאריך','תאריך ערך','מס׳','פרטים','סכום']); l.items.forEach(r=>a.push([R.dstr(r.date),r.vdate&&r.vdate!==r.date?R.dstr(r.vdate):'',r.no||'',r.desc||r.text||'',n(r.delta)])); a.push([]); });
+    const ws=X.utils.aoa_to_sheet(a); ws['!cols']=[{wch:44},{wch:14},{wch:14},{wch:34},{wch:14}]; ws['!views']=[{RTL:true}];
+    const wb=X.utils.book_new(); wb.Workbook={Views:[{RTL:true}]}; X.utils.book_append_sheet(wb,ws,'התאמה');
+    X.writeFile(wb,'התאמה '+R.dstr(x.end).replace(/\//g,'.')+'.xlsx');
+  }
+
+  ['a','b'].forEach(side=>{
+    const inp=$('rc-'+side+'-f'), drop=$('rc-'+side);
+    inp.addEventListener('change',()=>{ if(inp.files[0]) load(side,inp.files[0]); inp.value=''; });
+    drop.addEventListener('dragover',e=>{ e.preventDefault(); drop.classList.add('over'); });
+    drop.addEventListener('dragleave',()=>drop.classList.remove('over'));
+    drop.addEventListener('drop',e=>{ e.preventDefault(); drop.classList.remove('over'); const f=e.dataTransfer.files[0]; if(f) load(side,f); });
+  });
+  $('rcEnd').addEventListener('change',()=>{ endTouched=true; run(); });
 })();
 </script>
 <script>
