@@ -1639,7 +1639,7 @@ a.ml-btn,a.ml-btn:visited{color:var(--ink);text-decoration:none}
     <span>יש גרסה חדשה של מהדק.</span>
     <button type="button" onclick="location.reload()">רענון</button>
   </div>
-  <footer class="ver"><svg viewBox="0 0 40 20" width="30" height="15" aria-hidden="true" class="mini-stapler"><path d="M3 16.5h33" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M4 12.5V10a4 4 0 0 1 4-4h22a5 5 0 0 1 5 5v1.5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg><span class="stamp">מהדק · גרסה 10.13 · עודכן 2.12.2026</span></footer>
+  <footer class="ver"><svg viewBox="0 0 40 20" width="30" height="15" aria-hidden="true" class="mini-stapler"><path d="M3 16.5h33" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M4 12.5V10a4 4 0 0 1 4-4h22a5 5 0 0 1 5 5v1.5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg><span class="stamp">מהדק · גרסה 10.14 · עודכן 2.12.2026</span></footer>
 </div>
 
 <script>
@@ -5072,11 +5072,11 @@ window.__nf=normalizeFile;
 <script>
 /* Mahdek ledger reconciliation engine (pure functions, no DOM). */
 var MhRec=(function(){
-  const MONEY=/^\(?-?\d{1,3}(?:,\d{3})*\.\d{2}\)?-?$|^\(?-?\d+\.\d{2}\)?-?$/;
+  const MONEY=/^\(?-?\d{1,3}(?:,\d{3})*\.\d{1,2}\)?-?$|^\(?-?\d+\.\d{1,2}\)?-?$/;
   const DATE=/^(\d{1,2})[\/.](\d{1,2})[\/.](\d{2}|\d{4})$/;
   const r2=n=>Math.round(n*100)/100;
   const eq=(a,b)=>Math.abs(a-b)<0.011;
-  function money(s){ s=String(s).trim(); if(!MONEY.test(s)) return null; let neg=/^\(.*\)$/.test(s)||/^-|-$/.test(s.replace(/[()]/g,'')); const v=parseFloat(s.replace(/[(),\-]/g,'')); return neg?-v:v; }
+  function money(s){ s=String(s).replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069₪]/g,'').trim(); if(!MONEY.test(s)) return null; let neg=/^\(.*\)$/.test(s)||/^-|-$/.test(s.replace(/[()]/g,'')); const v=parseFloat(s.replace(/[(),\-]/g,'')); return neg?-v:v; }
   function date(s){ const m=String(s).trim().match(DATE); if(!m) return null; let d=+m[1],mo=+m[2],y=+m[3]; if(y<100) y+=2000; if(mo<1||mo>12||d<1||d>31||y<1990||y>2100) return null; return y*10000+mo*100+d; }
   const dstr=n=>n?String(n%100).padStart(2,'0')+'/'+String(Math.floor(n/100)%100).padStart(2,'0')+'/'+Math.floor(n/10000):'';
   function days(n){ return n?Date.UTC(Math.floor(n/10000),Math.floor(n/100)%100-1,n%100)/864e5:0; }
@@ -5084,9 +5084,9 @@ var MhRec=(function(){
 
   /* ---- type of a line from its words ---- */
   const KW={
-    credit:/זיכוי|הנחה|הנחת|החזר סחורה|(^|\s)IK\d|(^|\s)CN\d/i,
-    pay:/שיק|ש"ק|צ'ק|צ׳ק|(^|\s)צק|(^|\s)שק(\s|$)|העב|הפקדה|קבלה|(^|\s)RC\d|פריסת|בנק|קופה|מזומן|אשראי|תשלום|ויזה|ישראכרט|החזרת/i,
-    inv:/חשבונית|(^|\s)חן(\s|$|-)|(^|\s)IN\d|הכנסות|קניות|מכירות|חש"מ/i
+    credit:/זיכוי|הנחה|הנחת|החזר סחורה|(^|\s)חז['׳]?(\s|$)|(^|\s)חלז(\s|$)|(^|\s)IK\d|(^|\s)CN\d/i,
+    pay:/(^|\s)קב['׳]?(\s|$)|שיק|ש"ק|צ'ק|צ׳ק|(^|\s)צק|(^|\s)שק(\s|$)|העב|הפקדה|קבלה|(^|\s)RC\d|פריסת|בנק|קופה|מזומן|אשראי|תשלום|ויזה|ישראכרט|החזרת/i,
+    inv:/חשבונית|(^|\s)חש['׳]?(\s|$)|(^|\s)חל(\s|$)|(^|\s)חן(\s|$|-)|(^|\s)IN\d|הכנסות|קניות|מכירות|חש"מ/i
   };
   function kind(text){ if(KW.credit.test(text)) return 'credit'; if(KW.pay.test(text)) return 'pay'; if(KW.inv.test(text)) return 'inv'; return ''; }
   function label(words){ // words in reading order -> {no, desc}
@@ -5114,13 +5114,13 @@ var MhRec=(function(){
     lines.forEach(l=>{ l.items.sort((a,b)=>b.x-a.x); l.text=l.items.map(i=>i.s).join(' '); l.dates=l.items.filter(i=>date(i.s)!=null); l.money=l.items.filter(i=>money(i.s)!=null); });
     const isHead=t=>/מתאריך|נכון לתקופה|תאריך מ\.\.עד|הופק|עמוד \d|סה"כ|סה״כ|מספר תנועות/.test(t);
     let opening=null;
-    lines.forEach(l=>{ if(opening==null&&/יתרת פתיחה|יתרה קודמת|יתרה מועברת/.test(l.text)){ const m=l.money.length?l.money:lines.filter(o=>o.p===l.p&&Math.abs(o.y-l.y)<=4).flatMap(o=>o.money); if(m.length) opening=money(m[m.length-1].s); } });
+    lines.forEach(l=>{ if(opening==null&&/יתרת פתיחה|יתרה קודמת|יתרה מועברת|יתרה בתחילת התקופה/.test(l.text)){ const m=l.money.length?l.money:lines.filter(o=>o.p===l.p&&Math.abs(o.y-l.y)<=4).flatMap(o=>o.money); if(m.length) opening=money(m[m.length-1].s); } });
     // header x of debit/credit columns (for files without a balance column)
     let xDebit=null,xCredit=null;
     lines.forEach(l=>l.items.forEach(i=>{ if(xDebit==null&&/^חובה$/.test(i.s.trim())) xDebit=i.x+i.w/2; if(xCredit==null&&/^זכות$/.test(i.s.trim())) xCredit=i.x+i.w/2; }));
     const main=lines.filter(l=>l.dates.length&&l.money.length&&!isHead(l.text)&&!/יתרת פתיחה/.test(l.text));
     const extra=new Map(); main.forEach(m=>extra.set(m,[]));
-    const openLines=lines.filter(l=>/יתרת פתיחה|יתרה קודמת|יתרה מועברת/.test(l.text)); const openY=new Set(openLines.map(l=>l.p+':'+Math.round(l.y)));
+    const openLines=lines.filter(l=>/יתרת פתיחה|יתרה קודמת|יתרה מועברת|יתרה בתחילת התקופה/.test(l.text)); const openY=new Set(openLines.map(l=>l.p+':'+Math.round(l.y)));
     lines.forEach(l=>{ if(main.includes(l)||isHead(l.text)||openLines.includes(l)||[...openY].some(k=>{const [p,y]=k.split(':');return +p===l.p&&Math.abs(+y-l.y)<=3&&!l.dates.length;})) return; let best=null,bd=13; main.forEach(m=>{ if(m.p!==l.p) return; const d=Math.abs(m.y-l.y); if(d<bd){bd=d;best=m;} }); if(best) extra.get(best).push(l); });
     const raw=main.map(l=>{
       const all=[l,...extra.get(l)].flatMap(x=>x.items);
@@ -5136,16 +5136,20 @@ var MhRec=(function(){
   function finish(raw,opening,cols){
     // balance mode
     let prev=opening, ok=0, tried=0;
-    const tryBal=raw.map(r=>{ if(r.mons.length<2) return null; const bal=r.mons[0].v; const amts=r.mons.slice(1).map(m=>m.v); let d=null;
+    const xs=raw.filter(r=>r.mons.length>=2).map(r=>r.mons[0].x).sort((a,b)=>a-b); const balX=xs.length?xs[xs.length>>1]:null;
+    const tryBal=raw.map(r=>{ if(r.mons.length===1&&balX!=null&&prev!=null&&Math.abs(r.mons[0].x-balX)<=25){ const bal=r.mons[0].v; tried++; const dd=r2(bal-prev); if(eq(dd,0)) ok++; prev=bal; return {bal,d:dd,amt:Math.abs(dd)}; } // a line that shows only the running balance (no debit or credit)
+      if(r.mons.length<2) return null; const bal=r.mons[0].v; const amts=r.mons.slice(1).map(m=>m.v); let d=null;
       if(prev!=null){ tried++; const dd=r2(bal-prev); if(amts.some(a=>eq(Math.abs(a),Math.abs(dd)))){ ok++; d=dd; } else d=dd; }
-      prev=bal; return {bal,d,amt:Math.abs(amts[amts.length-1])}; });
+      prev=bal; return {bal,d,amt:Math.abs(amts[amts.length-1]),all:amts.map(Math.abs)}; });
     const balMode=tried>=2&&ok/tried>=0.8;
     const rows=[]; let run=opening!=null?opening:0, chain=0, chainN=0;
     raw.forEach((r,i)=>{
       let delta=null, bal=null;
       if(balMode&&tryBal[i]){ bal=tryBal[i].bal; delta=tryBal[i].d; if(delta==null){ // first row without opening
-          const a=tryBal[i].amt; const nxt=tryBal.slice(i+1).find(Boolean); delta=a; if(opening==null) opening=r2(bal-a); }
-        chainN++; if(eq(Math.abs(delta),tryBal[i].amt)) chain++; }
+          const a=tryBal[i].amt; const nxt=tryBal.slice(i+1).find(Boolean); delta=a;
+          if(cols.xDebit!=null&&cols.xCredit!=null&&r.mons.length>=2){ const rest=r.mons.slice(1); const dd=rest.find(m=>Math.abs(m.x-cols.xDebit)<Math.abs(m.x-cols.xCredit)), cc=rest.find(m=>Math.abs(m.x-cols.xCredit)<=Math.abs(m.x-cols.xDebit)); if(dd||cc) delta=r2((dd?dd.v:0)-(cc?cc.v:0)); }
+          if(opening==null) opening=r2(bal-delta); }
+        chainN++; if(eq(Math.abs(delta),tryBal[i].amt)||(tryBal[i].all&&tryBal[i].all.some(a=>eq(Math.abs(delta),a)))) chain++; }
       else if(cols.xDebit!=null&&cols.xCredit!=null){ const a=r.mons.find(m=>Math.abs(m.x-cols.xDebit)<Math.abs(m.x-cols.xCredit)); const c=r.mons.find(m=>Math.abs(m.x-cols.xCredit)<=Math.abs(m.x-cols.xDebit)); delta=r2((a?a.v:0)-(c?c.v:0)); chainN++; chain++; }
       else { const m=r.mons[r.mons.length-1]; delta=m?m.v:0; chainN++; }
       run=r2(run+delta); const k=kind(r.text+' '+r.refs.join(' ')); rows.push({date:r.date,vdate:r.vdate,delta,bal:bal!=null?bal:run,text:r.text,no:k==='pay'&&r.lab.cheq?r.lab.cheq:r.lab.no,desc:r.lab.desc,refs:r.refs,kind:k});
