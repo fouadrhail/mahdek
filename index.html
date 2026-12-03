@@ -1639,7 +1639,7 @@ a.ml-btn,a.ml-btn:visited{color:var(--ink);text-decoration:none}
     <span>יש גרסה חדשה של מהדק.</span>
     <button type="button" onclick="location.reload()">רענון</button>
   </div>
-  <footer class="ver"><svg viewBox="0 0 40 20" width="30" height="15" aria-hidden="true" class="mini-stapler"><path d="M3 16.5h33" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M4 12.5V10a4 4 0 0 1 4-4h22a5 5 0 0 1 5 5v1.5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg><span class="stamp">מהדק · גרסה 10.14 · עודכן 2.12.2026</span></footer>
+  <footer class="ver"><svg viewBox="0 0 40 20" width="30" height="15" aria-hidden="true" class="mini-stapler"><path d="M3 16.5h33" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M4 12.5V10a4 4 0 0 1 4-4h22a5 5 0 0 1 5 5v1.5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg><span class="stamp">מהדק · גרסה 10.15 · עודכן 2.12.2026</span></footer>
 </div>
 
 <script>
@@ -5230,7 +5230,34 @@ var MhRec=(function(){
     const late=b=>b.kind==='pay'&&b.vdate&&b.vdate>end;
     pass((a,b)=>!late(b)&&gap(a,b)<=35?gap(a,b):false);
     pass((a,b)=>!late(b)&&a.kind===b.kind&&(a.kind!=='pay'||gap(a,b)<=70)?gap(a,b):false);
-    let onlyA=As.filter((_,i)=>!usedA.has(i)), onlyB=Bs.filter((_,j)=>!usedB.has(j));
+    // entries that look like the same movement but are recorded differently on the two sides
+    const mism=[];
+    const digs=v=>String(Math.abs(Math.round(v*100))).split('').sort().join('');
+    const explain=(a,b)=>{ const r=Math.abs(b.delta/a.delta), d=Math.abs(b.delta-a.delta);
+      if(digs(a.delta)===digs(b.delta)) return 'אותם ספרות בסדר אחר, כנראה טעות הקלדה';
+      if(Math.abs(r-1.18)<0.004||Math.abs(1/r-1.18)<0.004) return 'הפרש של מע"מ (18%): אצל צד אחד הסכום כולל מע"מ ואצל השני לא';
+      if(Math.abs(r-1.17)<0.004||Math.abs(1/r-1.17)<0.004) return 'הפרש של מע"מ (17%): אצל צד אחד הסכום כולל מע"מ ואצל השני לא';
+      if(d<=2) return 'הפרש קטן, אולי עיגול או עמלה'; return 'אותה תנועה בסכום שונה'; };
+    const take=(i,j,type,why)=>{ usedA.add(i); usedB.add(j); mism.push({type,a:As[i],b:Bs[j],diff:r2(Bs[j].delta-As[i].delta),why}); };
+    const freeA=()=>As.map((_,i)=>i).filter(i=>!usedA.has(i)), freeB=()=>Bs.map((_,j)=>j).filter(j=>!usedB.has(j));
+    // 1) the same amount with the opposite sign: a credit instead of an invoice, or the reverse
+    freeA().forEach(i=>{ if(usedA.has(i)) return; const a=As[i]; let best=-1,bg=1e9;
+      freeB().forEach(j=>{ const b=Bs[j]; if(Math.abs(a.delta)<0.01||!eq(a.delta,-b.delta)) return;
+        const cred=(a.kind==='credit'&&b.kind!=='credit')||(b.kind==='credit'&&a.kind!=='credit'), rm=refMatch(a,b);
+        if(!(rm||cred)) return; const g=Math.abs(days(a.date)-days(b.date)); if(g>(rm?120:35)) return; if(g<bg){ bg=g; best=j; } });
+      if(best>=0){ const b=Bs[best]; take(i,best,'flip', b.kind==='credit'?'אצלם רשום כזיכוי, ואצלנו כחשבונית רגילה':a.kind==='credit'?'אצלנו רשום כזיכוי, ואצלם כחשבונית רגילה':'אותו סכום ברישום הפוך (חובה במקום זכות)'); } });
+    // 2) the same document number with a different amount
+    freeA().forEach(i=>{ if(usedA.has(i)) return; const a=As[i]; let best=-1,bg=1e9;
+      freeB().forEach(j=>{ const b=Bs[j]; if(!refMatch(a,b)||Math.sign(a.delta)!==Math.sign(b.delta)) return; const g=Math.abs(days(a.date)-days(b.date)); if(g<bg){ bg=g; best=j; } });
+      if(best>=0) take(i,best,'amt',explain(a,Bs[best])); });
+    // 3) same kind, close date, close amount, no shared number: probably the same movement
+    { const c=[]; freeA().forEach(i=>freeB().forEach(j=>{ const a=As[i], b=Bs[j]; if(a.kind!==b.kind||Math.sign(a.delta)!==Math.sign(b.delta)) return;
+        const g=Math.abs(days(a.date)-days(b.date)); if(g>10) return; const rel=Math.abs(a.delta-b.delta)/Math.max(Math.abs(a.delta),Math.abs(b.delta)); if(rel>0.15) return; c.push([g+rel*100,i,j]); }));
+      c.sort((x,y)=>x[0]-y[0]).forEach(([,i,j])=>{ if(usedA.has(i)||usedB.has(j)) return; take(i,j,'amt','אולי אותה תנועה: '+explain(As[i],Bs[j])+' (אין אסמכתא משותפת)'); }); }
+    // a repeated entry on one side
+    const keyOf=r=>r.refs&&r.refs.some(x=>x.length>=3)?r.delta+'|'+r.refs.filter(x=>x.length>=3).join(','):'';
+    const dupMark=(arr,matched)=>{ const m={}; matched.concat(arr).forEach(r=>{ const k=keyOf(r); if(k) m[k]=(m[k]||0)+1; }); return arr.map(r=>{ const k=keyOf(r); return k&&m[k]>1?{...r,dup:true}:r; }); };
+    let onlyA=dupMark(As.filter((_,i)=>!usedA.has(i)),As.filter((_,i)=>usedA.has(i))), onlyB=dupMark(Bs.filter((_,j)=>!usedB.has(j)),Bs.filter((_,j)=>usedB.has(j)));
     const cancel=list=>{ const out=[], gone=new Set(); list.forEach((x,i)=>{ if(gone.has(i)) return; const j=list.findIndex((y,k)=>k>i&&!gone.has(k)&&eq(x.delta,-y.delta)&&refMatch(x,y)); if(j>=0){ gone.add(i); gone.add(j); out.push(x,list[j]); } }); return {out,rest:list.filter((_,i)=>!gone.has(i))}; };
     const cA=cancel(onlyA), cB=cancel(onlyB); onlyA=cA.rest; onlyB=cB.rest;
     const balA=balAt(A,end), balB=r2(s*balAt(B,end)), openA=A.opening, openB=r2(s*B.opening);
@@ -5246,16 +5273,18 @@ var MhRec=(function(){
       bAdj:onlyB.filter(r=>r.kind==='adj'), aAdj:onlyA.filter(r=>r.kind==='adj'),
       xCancel:cA.out.concat(cB.out)
     };
+    const pairLines=[{k:'mFlip',items:mism.filter(m=>m.type==='flip')},{k:'mAmt',items:mism.filter(m=>m.type==='amt')}].filter(x=>x.items.length).map(x=>({...x,pairs:true,sum:r2(x.items.reduce((t,m)=>t+m.diff,0))}));
     const lines=[
       {k:'bLate',items:g.bLate},{k:'bInv',items:g.bInv},{k:'bCredit',items:g.bCredit},{k:'bPay',items:g.bPay},
       {k:'aInv',items:g.aInv,neg:true},{k:'aCredit',items:g.aCredit,neg:true},{k:'aPay',items:g.aPay,neg:true},
       {k:'bAdj',items:g.bAdj},{k:'aAdj',items:g.aAdj,neg:true},{k:'xCancel',items:g.xCancel,zero:true}
     ].map(x=>({...x,sum:x.zero?0:x.neg?r2(-sum(x.items)):sum(x.items)})).filter(x=>x.items.length);
+    lines.unshift(...pairLines);
     const openDiff=r2(openB-openA);
     const check=r2(balA+lines.reduce((t,x)=>t+x.sum,0)+openDiff-balB);
     // hint: payments only in our books + their payment reversals usually sit in their opening balance
     const prior=r2(openDiff-sum(g.aPay)+sum(g.bPay.filter(r=>Math.sign(r.delta)===A.invSign))); // their reversals of checks from before the period
-    return {s,end,balA,balB,openA,openB,openDiff,lines,pairs:pairs.length,onlyA,onlyB,check,prior,invSignA:A.invSign};
+    return {s,end,balA,balB,openA,openB,openDiff,lines,pairs:pairs.length,mism,onlyA,onlyB,check,prior,invSignA:A.invSign};
   }
   return {fromItems,fromSheet,fromJson,reconcile,money,date,dstr,r2,balAt};
 })();
@@ -5339,6 +5368,8 @@ window.MhRec=MhRec;
   }
 
   const TXT={
+    mFlip:['אותה תנועה רשומה הפוך (זיכוי במקום חשבונית או להפך)','לבדוק את המסמך המקורי: אם זו חשבונית, הצד שרשם זיכוי צריך לתקן, ולהפך.'],
+    mAmt:['אותה תנועה בסכום שונה (תשלום או חשבונית לא נכונים)','לבדוק מול המסמך או הבנק מה הסכום הנכון, ולבקש מהצד הטועה לתקן.'],
     bLate:['תשלומים דחויים שהם רשמו לפני הפירעון','הפרש עיתוי: שיקים שאצלם נרשמו כשהתקבלו, ואצלנו ייפרעו אחרי תאריך ההתאמה. לא צריך לתקן.'],
     bInv:['חשבוניות שרשומות אצלם וחסרות אצלנו','לחפש אצלנו לפי הסכום (אולי נרשמו בכרטיס אחר). אם לא נמצאו, לבקש העתקים ולרשום.'],
     bCredit:['זיכויים שרשומים אצלם וחסרים אצלנו','לבקש את חשבוניות הזיכוי ולרשום.'],
@@ -5359,7 +5390,13 @@ window.MhRec=MhRec;
   }
   function itemsTable(items){
     const t=el('table','rc-it'), hd=t.createTHead().insertRow(); ['תאריך','ערך','מס׳','פרטים','סכום'].forEach(h=>{ const c=el('th',null,h); c.scope='col'; hd.appendChild(c); });
-    const tb=t.createTBody(); items.forEach(r=>{ const tr=tb.insertRow(); [R.dstr(r.date),r.vdate&&r.vdate!==r.date?R.dstr(r.vdate):'',r.no||'',r.desc||r.text||'',fmt(r.delta)].forEach((v,i)=>{ const c=tr.insertCell(); c.textContent=v; if(i===4) c.className='n'; }); });
+    const tb=t.createTBody(); items.forEach(r=>{ const tr=tb.insertRow(); [R.dstr(r.date),r.vdate&&r.vdate!==r.date?R.dstr(r.vdate):'',r.no||'',(r.desc||r.text||'')+(r.dup?' · רישום כפול?':''),fmt(r.delta)].forEach((v,i)=>{ const c=tr.insertCell(); c.textContent=v; if(i===4) c.className='n'; }); });
+    return t;
+  }
+  function pairTable(items){
+    const t=el('table','rc-it'), hd=t.createTHead().insertRow(); ['תאריך','מס׳','אצלנו','אצלם','הפרש','מה נראה'].forEach(h=>{ const c=el('th',null,h); c.scope='col'; hd.appendChild(c); });
+    const tb=t.createTBody(); items.forEach(m=>{ const tr=tb.insertRow(); const r=m.a, o=m.b;
+      [R.dstr(r.date)+(o.date!==r.date?' / '+R.dstr(o.date):''),r.no||o.no||'',fmt(r.delta),fmt(o.delta),fmt(m.diff),m.why].forEach((v,i)=>{ const c=tr.insertCell(); c.textContent=v; if(i>=2&&i<=4) c.className='n'; }); });
     return t;
   }
   function draw(){
@@ -5372,7 +5409,7 @@ window.MhRec=MhRec;
     const row=(label,sub,v,cls)=>{ const tr=tb.insertRow(); if(cls) tr.className=cls; const a=tr.insertCell(); a.appendChild(el('span',null,label)); if(sub) a.appendChild(el('small',null,sub)); const b=tr.insertCell(); b.className='n'; b.textContent=fmt(v); return tr; };
     row('יתרה בכרטסת שלנו',state(x.balA,inv),x.balA,'tot');
     x.lines.forEach(l=>{ const tr=row((l.zero?'':l.sum>=0?'➕ ':'➖ ')+TXT[l.k][0],l.items.length+' תנועות',l.sum);
-      const d=el('details','rc-d'); const s=el('summary',null,'פירוט ומה לעשות'); d.appendChild(s); d.appendChild(el('p','rc-do',TXT[l.k][1])); d.appendChild(itemsTable(l.items));
+      const d=el('details','rc-d'); const s=el('summary',null,'פירוט ומה לעשות'); d.appendChild(s); d.appendChild(el('p','rc-do',TXT[l.k][1])); d.appendChild(l.pairs?pairTable(l.items):itemsTable(l.items));
       const tr2=tb.insertRow(); tr2.className='det'; const c=tr2.insertCell(); c.colSpan=2; c.appendChild(d); });
     if(Math.abs(x.openDiff)>=0.01) row((x.openDiff>=0?'➕ ':'➖ ')+'הפרש ביתרות הפתיחה',`פתיחה אצלנו ${fmt(x.openA)} · אצלם ${fmt(x.openB)}`,x.openDiff);
     row('יתרה בכרטסת שלהם',state(x.balB,inv),x.balB,'tot');
@@ -5391,7 +5428,7 @@ window.MhRec=MhRec;
     x.lines.forEach(l=>a.push([TXT[l.k][0],n(l.sum)]));
     if(Math.abs(x.openDiff)>=0.01) a.push(['הפרש ביתרות הפתיחה',n(x.openDiff)]);
     a.push(['יתרה בכרטסת שלהם',n(x.balB)],['בדיקה (צריך להיות 0)',n(x.check)],[]);
-    x.lines.forEach(l=>{ a.push([TXT[l.k][0]],['תאריך','תאריך ערך','מס׳','פרטים','סכום']); l.items.forEach(r=>a.push([R.dstr(r.date),r.vdate&&r.vdate!==r.date?R.dstr(r.vdate):'',r.no||'',r.desc||r.text||'',n(r.delta)])); a.push([]); });
+    x.lines.forEach(l=>{ if(l.pairs){ a.push([TXT[l.k][0]],['תאריך','מס׳','אצלנו','אצלם','הפרש','מה נראה']); l.items.forEach(m=>a.push([R.dstr(m.a.date),m.a.no||m.b.no||'',n(m.a.delta),n(m.b.delta),n(m.diff),m.why])); a.push([]); return; } a.push([TXT[l.k][0]],['תאריך','תאריך ערך','מס׳','פרטים','סכום']); l.items.forEach(r=>a.push([R.dstr(r.date),r.vdate&&r.vdate!==r.date?R.dstr(r.vdate):'',r.no||'',r.desc||r.text||'',n(r.delta)])); a.push([]); });
     const ws=X.utils.aoa_to_sheet(a); ws['!cols']=[{wch:44},{wch:14},{wch:14},{wch:34},{wch:14}]; ws['!views']=[{RTL:true}];
     const wb=X.utils.book_new(); wb.Workbook={Views:[{RTL:true}]}; X.utils.book_append_sheet(wb,ws,'התאמה');
     X.writeFile(wb,'התאמה '+R.dstr(x.end).replace(/\//g,'.')+'.xlsx');
