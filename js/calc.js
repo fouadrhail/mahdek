@@ -14,17 +14,23 @@
   const out=$('calcOut');
   function say(parts){ out.textContent=''; parts.forEach(([t,cls])=>{ const e=document.createElement(cls==='big'?'b':'span'); if(cls) e.className=cls; e.textContent=t; out.appendChild(e); if(cls!=='big') out.appendChild(document.createElement('br')); }); }
   function calc(){
-    const kind=$('calcKind').value; $('calcRateL').hidden=kind!=='other';
+    const kind=$('calcKind').value; $('calcRateL').hidden=kind!=='other'&&kind!=='cpiint';
     const amt=num($('calcAmt').value), from=$('calcFrom').value, to=$('calcTo').value||today();
     if(amt==null||!from){ out.textContent=''; return; }
     if(from>to) return say([['תאריך ההתחלה אחרי תאריך הסיום.','bad']]);
     const D=window.__mhRates||{};
-    if(kind==='cpi'){
-      const r=C.linkage(D.cpiIndex,amt,from,to);
+    if(kind==='cpi'||kind==='cpiint'){
+      const rt=kind==='cpiint'?num($('calcRate').value):0;
+      if(rt==null) return say([['מקלידים את הריבית השנתית.','bad']]);
+      const r=kind==='cpiint'?C.linkedInterest(D.cpiIndex,amt,rt,from,to):C.linkage(D.cpiIndex,amt,from,to);
       if(r.error==='nodata') return say([['נתוני המדד עוד לא נטענו. הם מתעדכנים בריצה היומית של הנתונים.','bad']]);
       if(r.error==='early') return say([['יש נתוני מדד רק מ־'+mname(r.first)+'.','bad']]);
       if(r.error==='late') return say([['המדד הידוע בתאריך ההתחלה עוד לא פורסם.','bad']]);
       if(r.error) return say([['חסר מדד לאחד החודשים.','bad']]);
+      const known='מדד ידוע: '+mname(r.fromMonth)+' ('+idx(r.fromIndex)+') ← '+mname(r.toMonth)+' ('+idx(r.toIndex)+')'+(r.capped?', המדד האחרון שפורסם':'');
+      if(kind==='cpiint') return say([[ils(r.result),'big'],['הפרשי הצמדה: '+ils(r.linkDiff)+' ('+ltr((r.pct>0?'+':'')+r.pct.toFixed(2)+'%')+') ← '+ils(r.linked)],
+        ['ריבית: '+ils(r.interest)+' · '+r.days+' ימים · '+ltr(rt.toFixed(2)+'%')+' לשנה על הסכום המוצמד'],
+        ['סה"כ תוספת: '+ils(r.diff)],[known],['ריבית פשוטה על הסכום המוצמד. זה לא החישוב של "הפרשי הצמדה וריבית כחוק".']]);
       return say([[ils(r.result),'big'],['הפרשי הצמדה: '+ils(r.diff)+' ('+ltr((r.pct>0?'+':'')+r.pct.toFixed(2)+'%')+')'],
         ['מדד ידוע: '+mname(r.fromMonth)+' ('+idx(r.fromIndex)+') ← '+mname(r.toMonth)+' ('+idx(r.toIndex)+')'+(r.capped?', המדד האחרון שפורסם':'')]]);
     }

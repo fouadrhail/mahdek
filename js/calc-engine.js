@@ -28,6 +28,12 @@ var MhCalc=(function(){
     const diff=r2(amount*ratePct/100*days/365);
     return {result:r2(amount+diff),diff,days};
   }
-  return {knownMonth,indexOf,linkage,interest};
+  /* CPI linkage plus a yearly interest rate: first link the amount, then simple interest (days / 365) on the linked amount */
+  function linkedInterest(cpi,amount,ratePct,from,to){
+    const l=linkage(cpi,amount,from,to); if(l.error) return l;
+    const i=interest(l.result,ratePct,from,to); if(i.error) return i;
+    return {...l,linked:l.result,linkDiff:l.diff,interest:i.diff,days:i.days,result:i.result,diff:r2(i.result-amount)};
+  }
+  return {knownMonth,indexOf,linkage,interest,linkedInterest};
 })();
 window.MhCalc=MhCalc;
