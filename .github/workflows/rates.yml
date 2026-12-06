@@ -17,8 +17,6 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 20 }
       - run: node scripts/update-rates.mjs
-        env:
-          RATES_DEBUG: ${{ github.event_name != 'schedule' && '1' || '' }}   # what the sources returned, on manual and push runs only
       - name: Save if changed
         run: |
           git config user.name "mahdek-bot"

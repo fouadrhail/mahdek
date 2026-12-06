@@ -124,6 +124,17 @@ export function parseDecisionDates(html) {
   for (const m of text.matchAll(new RegExp(`(?<!\\d)(\\d{1,2})\\s+(${en}),?\\s+(\\d{4})`, 'gi'))) add(m[3], EN_MONTHS.indexOf(m[2].toLowerCase()) + 1, m[1]);
   return [...out].sort();
 }
+// the schedule page is a table: rate announcement | effective date | liquidity period | forecast | press conference.
+// The decision is the first date in each row; the other columns are not decisions.
+export function parseSchedule(html) {
+  const out = new Set();
+  for (const row of decodeEntities(html).split(/<tr[\s>]/i).slice(1)) {
+    const cells = row.split(/<\/tr>/i)[0];
+    const first = /(?<!\d)(\d{1,2})[./](\d{1,2})[./](\d{4})(?!\d)/.exec(cells.replace(/<[^>]+>/g, ' '));
+    if (first) parseDecisionDates(first[0]).forEach(d => out.add(d));
+  }
+  return [...out].sort();
+}
 // the first decision on or after today (Israel date)
 export function nextDecision(schedule, today) {
   return [...new Set(schedule)].sort().find(d => d >= today) || null;
@@ -131,20 +142,17 @@ export function nextDecision(schedule, today) {
 const israelToday = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jerusalem' }).format(new Date());
 async function decisions() {
   const today = israelToday(), y = +today.slice(0, 4);
-  const known = new Set([...(data.boi.schedule || []), ...SEED_DECISIONS, ...(data.boi.next ? [data.boi.next] : [])]);
-  const pages = [];
-  for (const yy of [y, y + 1]) {
-    pages.push(`https://www.boi.org.il/bank-of-israel/${yy}-${yy + 1}-interest-rate-dates/`, `https://www.boi.org.il/bank-of-israel/${yy}-interest-rate-dates/`);
-  }
-  for (const u of pages) {
+  const found = new Set();
+  for (const yy of [y - 1, y, y + 1]) {
+    const u = `https://www.boi.org.il/bank-of-israel/${yy}-${yy + 1}-interest-rate-dates/`;
     try {
-      // a schedule page lists 8 decisions a year; keep only dates from a year back to two years ahead
-      const page = await get(u);
-      if (process.env.RATES_DEBUG) { const t = decodeEntities(page).replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/g, ' ').replace(/<[^>]+>/g, ' | ').replace(/&nbsp;/g, ' ').replace(/\s*\|\s*(\|\s*)+/g, ' | ').replace(/\s+/g, ' '); const i = t.search(/\d{1,2}[./]\d{1,2}[./]20\d\d/); log('DEBUG page text:', t.slice(Math.max(0, i - 1200), i + 2500)); }
-      const found = parseDecisionDates(page).filter(d => d >= iso(y - 1, 1, 1) && d <= iso(y + 2, 12, 31));
-      if (found.length >= 4) { found.forEach(d => known.add(d)); log('decisions from', u, found.join(' ')); }
+      const dates = parseSchedule(await get(u));
+      if (dates.length >= 4) { dates.forEach(d => found.add(d)); log('decisions from', u, dates.join(' ')); }
+      else log('decisions: no table in', u);
     } catch (e) { log('decisions page failed:', e.message); }
   }
+  // the pages are the source; without them, keep what is known
+  const known = found.size ? new Set([...found, ...SEED_DECISIONS]) : new Set([...(data.boi.schedule || []), ...SEED_DECISIONS]);
   data.boi.schedule = [...known].filter(d => d >= iso(y - 1, 1, 1)).sort();
   data.boi.next = nextDecision(data.boi.schedule, today);
   log('next decision', data.boi.next);
@@ -196,16 +204,18 @@ export function chainIndex(json) {
   return { base, months: out.reverse() };
 }
 async function cpiHistory() {
-  for (const n of [300, 240, 120]) {
-    try {
-      const raw = await get(`https://api.cbs.gov.il/index/data/price?id=120010&format=json&download=false&last=${n}&lang=he`, 'json');
-      if (process.env.RATES_DEBUG) { const o = collectObs(raw).sort((a, b) => (a.year * 100 + a.month) - (b.year * 100 + b.month)); log('DEBUG cpi obs', o.length, 'first/last:', JSON.stringify(o[0]), JSON.stringify(o[o.length - 1]));
-        const i = o.findIndex(x => x.year === 2025 && x.month === 1); [o[i - 2], o[i - 1], o[i], o[i + 1]].forEach(x => log('DEBUG around base change:', JSON.stringify(x))); log('DEBUG paging:', JSON.stringify(raw.paging)); }
-      const c = chainIndex(raw);
-      if (c && c.months.length >= 12) { data.cpiIndex = c; log('cpi index ok', c.base, c.months.length, 'months'); return; }
-      log('cpi index: no chain from', n, 'months');
-    } catch (e) { log('cpi index failed:', e.message); }
-  }
+  // the CBS answers in pages of 100 months: follow paging.next_url
+  try {
+    const pages = []; let url = 'https://api.cbs.gov.il/index/data/price?id=120010&format=json&download=false&last=300&lang=he';
+    for (let i = 0; url && i < 5; i++) {
+      const j = await get(url, 'json'); pages.push(j);
+      const next = j && j.paging && j.paging.next_url;
+      url = next && /^https:\/\/api\.cbs\.gov\.il\//.test(next) ? next : null;
+    }
+    const c = chainIndex(pages);
+    if (c && c.months.length >= 12) { data.cpiIndex = c; log('cpi index ok', c.base, c.months.length, 'months from', c.months[0].month); }
+    else log('cpi index: no chain');
+  } catch (e) { log('cpi index failed:', e.message); }
 }
 
 if (process.argv[1] && import.meta.url.endsWith(process.argv[1].split('/').pop())) {

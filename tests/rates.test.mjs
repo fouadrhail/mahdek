@@ -1,7 +1,7 @@
 // The daily rates job (scripts/update-rates.mjs): parsing only, no network
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseCsv, latest, parseDecisionDates, nextDecision, chainIndex } from '../scripts/update-rates.mjs';
+import { parseCsv, latest, parseDecisionDates, parseSchedule, nextDecision, chainIndex } from '../scripts/update-rates.mjs';
 
 test('parseCsv and latest: newest observation per series', () => {
   const rows = parseCsv('﻿SERIES_CODE,TIME_PERIOD,OBS_VALUE\r\nRER_USD_ILS,2026-12-03,3.27\r\nRER_USD_ILS,2026-12-04,3.291\r\n"RER_EUR_ILS",2026-12-04,"3,559"\r\n');
@@ -74,4 +74,20 @@ test('chainIndex: stops where the base year is incomplete', () => {
 
 test('parseDecisionDates: Hebrew written as HTML entities', () => {
   assert.deepEqual(parseDecisionDates('<td>4 &#x5D1;&#x5D9;&#x5E0;&#x5D5;&#x5D0;&#x5E8; 2027</td>'), ['2027-01-04']);
+});
+
+test('parseSchedule: only the first column (the announcement) of each row is a decision', () => {
+  // as on the Bank of Israel page: announcement | effective | liquidity period | forecast | press conference; empty cells left out
+  const td = d => `<td><span>${d}</span></td>`;
+  const html = `<p>&#x5D3;&#x5E3; &#x5D6;&#x5D4; &#x5E2;&#x5D5;&#x5D3;&#x5DB;&#x5DF; 24/06/2026</p><table><thead><tr><th>&#x5EA;&#x5D0;&#x5E8;&#x5D9;&#x5DA; &#x5E4;&#x5E8;&#x5E1;&#x5D5;&#x5DD; &#x5D4;&#x5E8;&#x5D9;&#x5D1;&#x5D9;&#x5EA;</th><th>x</th></tr></thead><tbody>
+    <tr>${td('04/01/2027')}${td('07/01/2027')}${td('07/01/2027')}${td('04/01/2027')}${td('04/01/2027')}</tr>
+    <tr>${td('22/02/2027')}${td('25/02/2027')}${td('25/02/2027')}<td></td><td></td></tr>
+    <tr class="x">${td('18/08/2027')}${td('22/08/2027')}${td('19/08/2027')}</tr></tbody></table>`;
+  assert.deepEqual(parseSchedule(html), ['2027-01-04', '2027-02-22', '2027-08-18']);
+});
+
+test('chainIndex: several pages from the CBS together', () => {
+  const ob = (y, m, v) => ({ year: y, month: m, currBase: { baseDesc: '2024 ממוצע', value: v } });
+  const c = chainIndex([{ month: [{ date: [ob(2026, 2, 101), ob(2026, 1, 100)] }] }, { month: [{ date: [ob(2025, 12, 99.5)] }] }]);
+  assert.deepEqual(c.months.map(m => m.month), ['2025-12', '2026-01', '2026-02']);
 });
