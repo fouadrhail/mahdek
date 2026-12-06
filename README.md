@@ -5,3 +5,25 @@
 הכול נעשה בדפדפן של המשתמש. הקבצים לא נשלחים לשום שרת.
 
 האתר: https://fouadrhail.github.io/mahdek/
+
+## מבנה
+
+- `index.html`: הדף עצמו (מבנה בלבד).
+- `css/mahdek.css`: העיצוב.
+- `js/`: קובץ לכל כלי. החישובים עצמם נמצאים בקבצים נפרדים בלי ממשק, כדי שאפשר יהיה לבדוק אותם:
+  - `js/reconcile-engine.js`: התאמת כרטסות.
+  - `js/payroll-engine.js`: שכר.
+  - `js/calc-engine.js`: הצמדה וריבית.
+- `sw.js`: עבודה בלי אינטרנט. `VERSION` בקובץ הזה חייב להיות זהה לגרסה שבתחתית הדף.
+- `market.html`: הגרף של S&P 500. הוא רץ בתוך iframe מבודד (sandbox), כך שאין לו גישה למפתח שנשמר בדפדפן.
+- `data/rates.json`: ריבית, שערים, מדד ומועדים. מתעדכן כל יום מ־`scripts/update-rates.mjs`.
+- `server/worker.js`: השרת שמתווך בין מהדק ל־Claude.
+
+## בדיקות
+
+```bash
+node --test tests/*.test.mjs
+```
+
+הבדיקות רצות אוטומטית ב־GitHub בכל דחיפה (`.github/workflows/tests.yml`).
+בכל שינוי באתר מעלים את מספר הגרסה בתחתית `index.html` וגם ב־`VERSION` שבקובץ `sw.js`, ובדיקה אחת מוודאת ששני המספרים זהים.

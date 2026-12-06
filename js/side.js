@@ -47,7 +47,7 @@
     (D.deadlines||[]).forEach(x=>add(x.date,'dl',x.what));
     const last=(D.deadlines||[]).map(x=>x.date).sort().pop()||'';
     statutory(VIEW+'-01',6).forEach(x=>{ if(x.date>last) add(x.date,'dl',x.what+' (לפי המועד בחוק)'); });
-    if(D.boi&&D.boi.next) add(D.boi.next,'rt','החלטת ריבית של בנק ישראל, 16:00');
+    if(D.boi) [...new Set([...(D.boi.schedule||[]),...(D.boi.next?[D.boi.next]:[])])].forEach(d=>add(d,'rt','החלטת ריבית של בנק ישראל, 16:00'));
     g.textContent='';
     ['א','ב','ג','ד','ה','ו','ש'].forEach((w,i)=>{ const h=document.createElement('div'); h.className='mc-w'+(i>=5?' we':''); h.textContent=w; h.setAttribute('role','columnheader'); g.appendChild(h); });
     for(let i=0;i<first.getUTCDay();i++){ const e=document.createElement('div'); e.className='mc-d pad'; g.appendChild(e); }
@@ -120,7 +120,7 @@
       const a=document.createElement('div'); const w=document.createElement('div'); if(x.kind){ const k=document.createElement('i'); k.className='dk k-'+x.kind; k.setAttribute('aria-hidden','true'); w.appendChild(k); } const pp=String(x.what).split(' · '); w.appendChild(document.createTextNode(pp[0])); const d=document.createElement('div'); d.className='when'; d.textContent=(pp[1]?pp[1]+' · ':'')+dmy(x.date)+(x.est?' · לפי החוק':''); a.append(w,d);
       const b=document.createElement('span'); b.className='left'; b.textContent=inDays(n); li.append(a,b); ul.appendChild(li); });
     renderCal();
-    window.__mhRatesAt=D.updated||null; try{ window.dispatchEvent(new Event('mh:mail')); }catch(_){}
+    window.__mhRatesAt=D.updated||null; window.__mhRates=D; try{ window.dispatchEvent(new Event('mh:mail')); window.dispatchEvent(new Event('mh:rates')); }catch(_){}
     if(D.updated){ const u=new Date(D.updated); if(!isNaN(u)) $('factsSrc').textContent=`מקורות: בנק ישראל, הלשכה המרכזית לסטטיסטיקה, רשות המסים · עודכן ${new Intl.DateTimeFormat('he-IL',{timeZone:TZ,day:'numeric',month:'numeric',hour:'2-digit',minute:'2-digit'}).format(u)}`; }
   }
   const FALLBACK={"updated": "2026-11-18T10:00:00+02:00", "boi": {"rate": 3.25, "since": "2026-10-21", "next": "2026-11-23", "auto": false}, "fx": {"USD": null, "EUR": null}, "cpi": null, "deadlines": [{"date": "2026-11-23", "what": "דוח מע\"מ מפורט (874) · אוקטובר", "kind": "vat874"}, {"date": "2026-12-15", "what": "מקדמות מס הכנסה · נובמבר", "kind": "adv"}, {"date": "2026-12-15", "what": "מע\"מ תקופתי · נובמבר", "kind": "vat"}, {"date": "2026-12-15", "what": "ביטוח לאומי · נובמבר", "kind": "bl", "est": true}, {"date": "2026-12-16", "what": "ניכויים מס הכנסה · נובמבר", "kind": "wh"}, {"date": "2026-12-23", "what": "דוח מע\"מ מפורט (874) · נובמבר", "kind": "vat874"}, {"date": "2027-01-18", "what": "מקדמות מס הכנסה · דצמבר", "kind": "adv"}, {"date": "2027-01-18", "what": "מע\"מ תקופתי · דצמבר", "kind": "vat"}, {"date": "2027-01-18", "what": "ניכויים מס הכנסה · דצמבר", "kind": "wh"}, {"date": "2027-01-26", "what": "דוח מע\"מ מפורט (874) · דצמבר", "kind": "vat874"}]};

@@ -1151,3 +1151,21 @@ a.ml-btn,a.ml-btn:visited{color:var(--ink);text-decoration:none}
 .rc-ai h4{margin:0 0 6px;font-size:14px}
 .rc-ai-t{white-space:pre-wrap;line-height:1.6}
 .rc-ai-n{margin:8px 0 0;font-size:12px;opacity:.7}
+/* side column: indexation and interest calculator */
+.side .calc{cursor:auto}
+.calc>summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.calc>summary::-webkit-details-marker{display:none}
+.calc>summary::after{content:'';flex:none;width:7px;height:7px;border-right:1.6px solid currentColor;border-bottom:1.6px solid currentColor;transform:translateY(-2px) rotate(45deg);opacity:.55;margin-inline-end:4px}
+.side .calc[open]>summary::after{transform:translateY(2px) rotate(-135deg)}
+.calc>summary h3{margin:0}
+.calc[open]>summary{margin-bottom:8px}
+.calc>summary:focus-visible{outline:2px solid var(--cobalt);outline-offset:4px;border-radius:6px}
+.calc-f{display:grid;grid-template-columns:1fr;gap:8px}
+.calc-f label{display:flex;flex-direction:column;gap:3px;font-size:.75rem;color:var(--muted);min-width:0}
+.calc-f label.w{grid-column:1 / -1}
+.calc-f input,.calc-f select{font:inherit;font-size:.85rem;color:var(--ink);background:var(--paper);border:1px solid var(--rule);border-radius:8px;padding:6px 8px;min-width:0;width:100%;box-sizing:border-box}
+.calc-f input:focus-visible,.calc-f select:focus-visible{outline:2px solid var(--cobalt);outline-offset:1px}
+.calc-out{font-size:.8rem;color:var(--muted);line-height:1.5}
+.calc-out:empty{display:none}
+.calc-out .big{display:block;font-size:1.25rem;font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums}
+.calc-out .bad{color:var(--bad)}
