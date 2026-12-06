@@ -470,12 +470,14 @@ if('serviceWorker' in navigator){ window.addEventListener('load',function(){
         <button type="submit" class="go">חיבור</button>
       </form>
       <p class="ml-priv">המפתח נשמר רק בדפדפן הזה. הניתוח לא עובר דרך האתר הציבורי.</p>
+      <p class="ml-priv">מומלץ מפתח מסוג Fine-grained (מתחיל ב־github_pat_) עם גישה רק למאגר mahdek-mail, הרשאת Contents (קריאה וכתיבה) ותאריך תפוגה. כך, גם אם המפתח דולף, הוא לא פותח שום מאגר אחר.</p>
     </div>
     <div class="ml-count" id="mlStats" hidden></div>
     <div class="ml-box" id="mlBox" hidden>
       <div class="ml-pane-list" id="mlList" role="list"></div>
       <article class="ml-pane-read" id="mlView" aria-live="polite"></article>
     </div>
+    <p class="ml-status bad" id="mlTokNote" role="note" hidden></p>
     <p class="ml-foot" id="mlFoot" hidden><button type="button" class="tk-ghost" id="mlOut">ניתוק המחשב הזה</button></p>
   </section>
   </main>

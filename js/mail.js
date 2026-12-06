@@ -37,6 +37,9 @@
   function flagCount(m){ let n=0; (m.facts||[]).forEach(f=>{ if(hasFlag(f[1])) n++; });
     (m.tables||[]).forEach(t=>(t.rows||[]).forEach(r=>{ if(!Array.isArray(r)&&r.bad) n++; })); return n; }
 
+  /* A classic key (ghp_…) opens every repository of the account; a fine-grained one (github_pat_…) only the ones chosen for it */
+  function tokNote(){ const n=$('mlTokNote'); if(!n) return; const t=tok(); const classic=/^(ghp|gho|ghu)_/.test(t);
+    n.hidden=!classic; n.textContent=classic?'המפתח המחובר הוא מפתח קלאסי (ghp_), והוא פותח את כל המאגרים בחשבון ה־GitHub, לא רק את mahdek-mail. מומלץ ליצור מפתח Fine-grained רק למאגר mahdek-mail, עם תאריך תפוגה, לנתק את המחשב הזה ולחבר אותו עם המפתח החדש.':''; }
   /* private repo */
   async function gh(path,json){
     const r=await fetch(`https://api.github.com/repos/${REPO}/contents/${path.split('/').map(encodeURIComponent).join('/')}`,
@@ -110,6 +113,7 @@
   function render(){ renderInner(); try{ window.dispatchEvent(new Event('mh:mail')); }catch(_){} }
   function renderInner(){
     urls.forEach(u=>URL.revokeObjectURL(u)); urls=[];
+    tokNote();
     const has=all.length>0, t=!!tok(); $('mlEmpty').hidden=has; $('mlConn').hidden=t; $('mlRefresh').hidden=!t; if(!t) $('mlSync').hidden=true;
     $('mlEmptyH').textContent=t?'עדיין אין מיילים':'חיבור לתיבת הדואר הפרטית';
     $('mlEmptyP').textContent=t?'המאגר מחובר. המיילים של היום יופיעו כאן אוטומטית אחרי הריצה של הבוקר (ראשון–חמישי, 07:06).':'כל בוקר Claude קורא את המיילים ושומר את הסיכום והקבצים במאגר פרטי שרק לך יש גישה אליו. מהדק מציג אותם כאן.';

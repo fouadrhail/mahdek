@@ -151,3 +151,28 @@ test('balAt: balance on a given day', () => {
   assert.equal(R.balAt(L, 20261012), -3180);
   assert.equal(R.balAt(L, 20261031), -4734);
 });
+
+test('reconcile: the matched entries come back too', () => {
+  const x = R.reconcile(ours(), theirs(), 20261031);
+  assert.equal(x.matched.length, x.pairs);
+  assert.deepEqual(plain(x.matched.map(([a, b]) => [a.no, b.no])).sort(), [['1001', '1001'], ['1002', '1002'], ['5001', '5001']]);
+});
+
+test('summaryText: what Claude is given to explain the gaps', () => {
+  const x = R.reconcile(ours(), theirs(), 20261031);
+  const t = R.summaryText(x, { bInv: ['חשבוניות שרשומות אצלם וחסרות אצלנו'], mAmt: ['אותה תנועה בסכום שונה'] }, 1);
+  assert.match(t, /^התאמת כרטסות ליום 31\/10\/2026/);
+  assert.match(t, /## חשבוניות שרשומות אצלם וחסרות אצלנו \(2 תנועות/);
+  assert.match(t, /- ועוד 1 תנועות/);            // the cap per group
+  assert.match(R.summaryText(x, {}), /אולי רישום כפול/);
+  assert.match(t, /ההתאמה סגורה/);
+  assert.match(t, /## mFlip/);                    // a group without a label keeps its key
+});
+
+test('a Hebrew CSV ledger (UTF-8, no BOM) is read with the payroll CSV reader', () => {
+  const P = load('payroll-engine.js', 'MhPay');
+  const bytes = new TextEncoder().encode('תאריך,אסמכתא,פרטים,חובה,זכות\n05/10/2026,1001,חשבונית,,"1,180.00"\n20/10/2026,5001,העברה,1180.00,\n');
+  const L = R.fromSheet(P.csvRows(bytes.buffer));
+  assert.ok(L, 'the header is found');
+  assert.deepEqual(plain(L.rows.map(r => [r.date, r.delta, r.no])), [[20261005, -1180, '1001'], [20261020, 1180, '5001']]);
+});

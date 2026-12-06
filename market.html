@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="he">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>S&amp;P 500</title>
+<style>html,body{margin:0;background:transparent;overflow:hidden}</style>
+</head>
+<body>
+<!-- The TradingView widget runs here, inside an iframe with sandbox="allow-scripts ..." and WITHOUT allow-same-origin:
+     its code gets an origin of its own, so it cannot read Mahdek's storage (the GitHub key) or touch the page.
+     It tells the page whether the chart appeared (postMessage), so the page can show a link instead. -->
+<div class="tradingview-widget-container"><div class="tradingview-widget-container__widget"></div></div>
+<script>
+(function(){
+  var theme=/[?&]theme=dark/.test(location.search)?'dark':'light';
+  var tell=function(s){ try{ parent.postMessage({mahdekMarket:s},'*'); }catch(_){} };
+  var sc=document.createElement('script'); sc.async=true; sc.src='https://s3.tradingview.com/external-embedding/embed-widget-mini-symbol-overview.js';
+  sc.text=JSON.stringify({symbol:'FOREXCOM:SPXUSD',width:'100%',height:130,locale:'he_IL',dateRange:'1D',colorTheme:theme,isTransparent:true,autosize:false,largeChartUrl:'',chartOnly:false,noTimeScale:false});
+  sc.onerror=function(){ tell('fail'); };
+  document.querySelector('.tradingview-widget-container').appendChild(sc);
+  var n=0, t=setInterval(function(){ if(document.querySelector('iframe')){ clearInterval(t); tell('ok'); } else if(++n>40){ clearInterval(t); tell('fail'); } },250);
+})();
+</script>
+</body>
+</html>

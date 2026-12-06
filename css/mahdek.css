@@ -1145,3 +1145,9 @@ a.ml-btn,a.ml-btn:visited{color:var(--ink);text-decoration:none}
   .ml-tb{top:0}
 }
 @media (max-width:620px){.ml-body{padding:14px 14px 20px}.ml-acts{width:100%}.ml-acts .go{flex:1;justify-content:center}.ml-att{grid-template-columns:minmax(0,1fr)}}
+/* reconciliation: Claude's explanation */
+.rc-ai{margin-top:12px;padding:12px 14px;border:1px solid var(--rule);border-radius:10px;background:var(--soft)}
+.rc-ai.bad{color:var(--bad)}
+.rc-ai h4{margin:0 0 6px;font-size:14px}
+.rc-ai-t{white-space:pre-wrap;line-height:1.6}
+.rc-ai-n{margin:8px 0 0;font-size:12px;opacity:.7}

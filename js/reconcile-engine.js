@@ -212,8 +212,24 @@ var MhRec=(function(){
     const check=r2(balA+lines.reduce((t,x)=>t+x.sum,0)+openDiff-balB);
     // hint: payments only in our books + their payment reversals usually sit in their opening balance
     const prior=r2(openDiff-sum(g.aPay)+sum(g.bPay.filter(r=>Math.sign(r.delta)===A.invSign))); // their reversals of checks from before the period
-    return {s,end,balA,balB,openA,openB,openDiff,lines,pairs:pairs.length,mism,onlyA,onlyB,check,prior,invSignA:A.invSign};
+    return {s,end,balA,balB,openA,openB,openDiff,lines,pairs:pairs.length,matched:pairs,mism,onlyA,onlyB,check,prior,invSignA:A.invSign};
   }
-  return {fromItems,fromSheet,fromJson,reconcile,money,date,dstr,r2,balAt};
+
+  /* ---- the reconciliation as plain text, for Claude to explain (labels: {key:[title]}; at most `max` entries per group) ---- */
+  function summaryText(x,labels,max){
+    max=max||60; const f=v=>(Math.round(v*100)/100).toFixed(2);
+    const row=r=>[dstr(r.date),r.vdate&&r.vdate!==r.date?'ערך '+dstr(r.vdate):'',r.no?'מס׳ '+r.no:'',(r.desc||r.text||'').slice(0,80),f(r.delta),r.dup?'(אולי רישום כפול)':''].filter(Boolean).join(' | ');
+    const out=['התאמת כרטסות ליום '+dstr(x.end)+'. הסכומים בכיוון של הכרטסת שלנו (חיובי = חובה אצלנו).',
+      'יתרה אצלנו: '+f(x.balA)+' · יתרה אצלם: '+f(x.balB)+' · פתיחה אצלנו: '+f(x.openA)+' · פתיחה אצלם: '+f(x.openB),
+      'תנועות שהותאמו אוטומטית: '+x.pairs+(Math.abs(x.check)<0.01?' · ההתאמה סגורה':' · נשאר הפרש לא מוסבר של '+f(x.check)),''];
+    x.lines.forEach(l=>{ const t=(labels[l.k]||[l.k])[0];
+      out.push('## '+t+' ('+l.items.length+' תנועות, סה"כ '+f(l.sum)+')');
+      l.items.slice(0,max).forEach(it=>{ if(l.pairs) out.push('- אצלנו: '+row(it.a)+' ‖ אצלם: '+row(it.b)+' ‖ הפרש '+f(it.diff)+' ‖ '+it.why); else out.push('- '+row(it)); });
+      if(l.items.length>max) out.push('- ועוד '+(l.items.length-max)+' תנועות');
+      out.push(''); });
+    if(Math.abs(x.openDiff)>=0.01) out.push('הפרש ביתרות הפתיחה: '+f(x.openDiff)+(x.lines.some(l=>l.k==='aPay')?' · אחרי קיזוז התשלומים שרק אצלנו נשאר '+f(x.prior):''));
+    return out.join('\n').trim();
+  }
+  return {fromItems,fromSheet,fromJson,reconcile,summaryText,money,date,dstr,r2,balAt};
 })();
 window.MhRec=MhRec;

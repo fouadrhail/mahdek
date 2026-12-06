@@ -18,6 +18,8 @@
     return out;
   }
   async function sheetLedger(f){
+    /* CSV: the payroll reader (UTF-8 with or without BOM, UTF-16, Windows-1255; comma, semicolon or tab). The Excel reader garbles Hebrew in a UTF-8 CSV without a BOM */
+    if(ext(f)==='csv'&&window.MhPay){ const L=R.fromSheet(window.MhPay.csvRows(await f.arrayBuffer())); return L&&L.rows.length?L:null; }
     await window.__mhNeed('xlsx'); const wb=window.XLSX.read(new Uint8Array(await f.arrayBuffer()),{type:'array'});
     for(const n of wb.SheetNames){ const L=R.fromSheet(window.XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,raw:true,defval:''})); if(L&&L.rows.length) return L; }
     return null;
@@ -126,8 +128,58 @@
       const p=el('p','rc-hint'); p.textContent=Math.abs(x.prior)<0.01?'התשלומים שרשומים רק אצלנו מסבירים את כל הפרש הפתיחה: הם נרשמו אצלם בתקופה הקודמת. אין הפרש משנים קודמות.':`אחרי קיזוז התשלומים שרשומים רק אצלנו (כנראה נרשמו אצלם בתקופה הקודמת) מהפרש הפתיחה, נשארים ${fmt(x.prior)} לבירור מול הכרטסות של התקופה הקודמת.`; card.appendChild(p); }
     const fix=x.lines.filter(l=>['bInv','bCredit','aInv'].includes(l.k)).reduce((t,l)=>t+l.sum,0);
     if(Math.abs(fix)>=0.01){ const after=R.r2(x.balA+fix); card.appendChild(el('p','rc-hint',`אחרי תיקון החשבוניות והזיכויים, היתרה אצלנו תהיה ${fmt(after)} (${state(after,inv)}).`)); }
-    const acts=el('div','py-acts'); const ex=el('button','py-btn dark','הורדה לאקסל'); ex.type='button'; ex.onclick=toExcel; acts.appendChild(ex); card.appendChild(acts);
+    const acts=el('div','py-acts'); const ex=el('button','py-btn dark','הורדה לאקסל'); ex.type='button'; ex.onclick=toExcel; acts.appendChild(ex);
+    const pr=el('button','py-btn','הדפסה / PDF'); pr.type='button'; pr.title='דוח התאמה מסודר להדפסה או לשמירה כ־PDF, לשליחה ללקוח או לספק'; pr.onclick=printReport; acts.appendChild(pr);
+    if(x.lines.some(l=>!l.zero)){ const ai=el('button','py-btn','הסבר מ־Claude'); ai.type='button'; ai.id='rcAiBtn'; ai.title='שולח ל־Claude את טבלת ההתאמה והתנועות הפתוחות (לא את הקבצים), ומקבל הסבר למה כל פער קרה ומה לעשות'; ai.onclick=explain; acts.appendChild(ai); }
+    card.appendChild(acts);
+    const aiBox=el('div','rc-ai'); aiBox.id='rcAi'; aiBox.hidden=true; aiBox.setAttribute('role','status'); card.appendChild(aiBox);
     box.appendChild(card);
+  }
+  /* Claude explains the gaps: only the table and the open entries are sent (built by MhRec.summaryText), never the files */
+  async function explain(){
+    const x=res, b=$('rcAiBtn'), out=$('rcAi'); if(!x||!b||!out) return;
+    const show=(t,bad)=>{ out.hidden=false; out.classList.toggle('bad',!!bad); out.textContent=t; };
+    try{
+      const url=await serverUrl(); if(!url) throw new Error('השרת של מהדק עוד לא מחובר, אז Claude לא זמין כאן.');
+      if(!tok()) throw new Error('חסר המפתח של מהדק במחשב הזה (מחברים אותו במסך המיילים).');
+      b.disabled=true; show('Claude קורא את ההתאמה…');
+      const r=await fetch(url+'/explain',{method:'POST',headers:{Authorization:'Bearer '+tok(),'Content-Type':'application/json'},body:JSON.stringify({summary:R.summaryText(x,TXT)})});
+      const j=await r.json().catch(()=>({}));
+      if(!r.ok||!j.answer) throw new Error(ERR[j.error]||(j.error==='claude'?'Claude לא ענה. אולי נגמר הקרדיט בחשבון ה־API.':'Claude לא הצליח להסביר את ההתאמה.'));
+      if(res!==x) return; // the reconciliation changed meanwhile
+      out.textContent=''; out.classList.remove('bad'); out.hidden=false;
+      out.appendChild(el('h4',null,'ההסבר של Claude'));
+      out.appendChild(el('div','rc-ai-t',j.answer));
+      out.appendChild(el('p','rc-ai-n','Claude יכול לטעות. כדאי לבדוק מול המסמכים לפני שמתקנים.'));
+    }catch(e){ show(e.message||'משהו השתבש.',true); }
+    finally{ b.disabled=false; }
+  }
+  /* a clean report in a hidden frame: the browser prints it or saves it as PDF */
+  function printReport(){
+    const x=res; if(!x) return;
+    const esc=v=>String(v==null?'':v).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+    const tr=(cells,cls)=>'<tr'+(cls?' class="'+cls+'"':'')+'>'+cells.map((c,i)=>'<td'+(typeof c==='number'?' class="n"':'')+'>'+esc(typeof c==='number'?fmt(c):c)+'</td>').join('')+'</tr>';
+    const th=h=>'<tr>'+h.map(c=>'<th>'+esc(c)+'</th>').join('')+'</tr>';
+    let sum=tr(['יתרה בכרטסת שלנו',x.balA],'tot');
+    x.lines.forEach(l=>{ sum+=tr([TXT[l.k][0]+' ('+l.items.length+')',l.sum]); });
+    if(Math.abs(x.openDiff)>=0.01) sum+=tr(['הפרש ביתרות הפתיחה',x.openDiff]);
+    sum+=tr(['יתרה בכרטסת שלהם',x.balB],'tot');
+    let det='';
+    x.lines.forEach(l=>{ det+='<h2>'+esc(TXT[l.k][0])+'</h2><p class="do">'+esc(TXT[l.k][1])+'</p><table>';
+      if(l.pairs){ det+=th(['תאריך','מס׳','אצלנו','אצלם','הפרש','מה נראה']); l.items.forEach(m=>{ det+=tr([R.dstr(m.a.date),m.a.no||m.b.no||'',m.a.delta,m.b.delta,m.diff,m.why]); }); }
+      else { det+=th(['תאריך','ערך','מס׳','פרטים','סכום']); l.items.forEach(r=>{ det+=tr([R.dstr(r.date),r.vdate&&r.vdate!==r.date?R.dstr(r.vdate):'',r.no||'',(r.desc||r.text||'')+(r.dup?' · רישום כפול?':''),r.delta]); }); }
+      det+='</table>'; });
+    const ok=Math.abs(x.check)<0.01;
+    const html='<!doctype html><html lang="he" dir="rtl"><head><meta charset="utf-8"><title>התאמה '+esc(R.dstr(x.end))+'</title><style>'+
+      'body{font-family:Rubik,Arial,sans-serif;color:#111;margin:24px;font-size:12px}h1{font-size:18px;margin:0 0 4px}h2{font-size:14px;margin:18px 0 4px}'+
+      '.meta{color:#555;margin:0 0 12px}table{width:100%;border-collapse:collapse;margin:4px 0}td,th{border-bottom:1px solid #ddd;padding:4px 6px;text-align:right;vertical-align:top}'+
+      'th{background:#f3f3f3}.n{text-align:left;direction:ltr;white-space:nowrap;font-variant-numeric:tabular-nums}.tot td{font-weight:600;border-top:2px solid #111}'+
+      '.do{color:#555;margin:0 0 4px}.st{display:inline-block;padding:2px 8px;border-radius:10px;background:'+(ok?'#e3f4e8':'#fbe4e4')+'}@page{margin:14mm}</style></head><body>'+
+      '<h1>התאמת כרטסות ליום '+esc(R.dstr(x.end))+'</h1><p class="meta">הכרטסת שלנו: '+esc(S.a.f.name)+' · הכרטסת שלהם: '+esc(S.b.f.name)+' · '+x.pairs+' תנועות הותאמו · <span class="st">'+(ok?'ההתאמה סגורה':'הפרש לא מוסבר: '+esc(fmt(x.check)))+'</span></p>'+
+      '<table>'+sum+'</table>'+det+'<p class="meta" style="margin-top:18px">הופק במהדק · הסכומים בכיוון של הכרטסת שלנו</p></body></html>';
+    const f=document.createElement('iframe'); f.setAttribute('aria-hidden','true'); f.style.cssText='position:fixed;width:0;height:0;border:0;left:-9999px';
+    document.body.appendChild(f); const d=f.contentDocument; d.open(); d.write(html); d.close();
+    setTimeout(()=>{ try{ f.contentWindow.focus(); f.contentWindow.print(); }catch(_){} setTimeout(()=>f.remove(),60000); },300);
   }
   async function toExcel(){
     const x=res; if(!x) return; await window.__mhNeed('xlsx'); const X=window.XLSX;
@@ -136,9 +188,14 @@
     x.lines.forEach(l=>a.push([TXT[l.k][0],n(l.sum)]));
     if(Math.abs(x.openDiff)>=0.01) a.push(['הפרש ביתרות הפתיחה',n(x.openDiff)]);
     a.push(['יתרה בכרטסת שלהם',n(x.balB)],['בדיקה (צריך להיות 0)',n(x.check)],[]);
-    x.lines.forEach(l=>{ if(l.pairs){ a.push([TXT[l.k][0]],['תאריך','מס׳','אצלנו','אצלם','הפרש','מה נראה']); l.items.forEach(m=>a.push([R.dstr(m.a.date),m.a.no||m.b.no||'',n(m.a.delta),n(m.b.delta),n(m.diff),m.why])); a.push([]); return; } a.push([TXT[l.k][0]],['תאריך','תאריך ערך','מס׳','פרטים','סכום']); l.items.forEach(r=>a.push([R.dstr(r.date),r.vdate&&r.vdate!==r.date?R.dstr(r.vdate):'',r.no||'',r.desc||r.text||'',n(r.delta)])); a.push([]); });
-    const ws=X.utils.aoa_to_sheet(a); ws['!cols']=[{wch:44},{wch:14},{wch:14},{wch:34},{wch:14}]; ws['!views']=[{RTL:true}];
-    const wb=X.utils.book_new(); wb.Workbook={Views:[{RTL:true}]}; X.utils.book_append_sheet(wb,ws,'התאמה');
+    x.lines.forEach(l=>{ if(l.pairs){ a.push([TXT[l.k][0]],['תאריך','מס׳','אצלנו','אצלם','הפרש','מה נראה']); l.items.forEach(m=>a.push([R.dstr(m.a.date),m.a.no||m.b.no||'',n(m.a.delta),n(m.b.delta),n(m.diff),m.why])); a.push([]); return; } a.push([TXT[l.k][0]],['תאריך','תאריך ערך','מס׳','פרטים','סכום']); l.items.forEach(r=>a.push([R.dstr(r.date),r.vdate&&r.vdate!==r.date?R.dstr(r.vdate):'',r.no||'',(r.desc||r.text||'')+(r.dup?' · רישום כפול?':''),n(r.delta)])); a.push([]); });
+    /* numbers as numbers with thousands separators, so the file can be summed and filtered */
+    const money=ws=>{ Object.keys(ws).forEach(k=>{ if(k[0]!=='!'&&ws[k].t==='n') ws[k].z='#,##0.00;(#,##0.00)'; }); return ws; };
+    const ws=money(X.utils.aoa_to_sheet(a)); ws['!cols']=[{wch:44},{wch:14},{wch:14},{wch:34},{wch:14},{wch:40}]; ws['!views']=[{RTL:true}];
+    const m=[['תאריך אצלנו','תאריך אצלם','מס׳ אצלנו','מס׳ אצלם','פרטים אצלנו','פרטים אצלם','סכום']];
+    (x.matched||[]).forEach(([p,q])=>m.push([R.dstr(p.date),R.dstr(q.date),p.no||'',q.no||'',p.desc||p.text||'',q.desc||q.text||'',n(p.delta)]));
+    const ws2=money(X.utils.aoa_to_sheet(m)); ws2['!cols']=[{wch:12},{wch:12},{wch:12},{wch:12},{wch:30},{wch:30},{wch:14}]; ws2['!views']=[{RTL:true}];
+    const wb=X.utils.book_new(); wb.Workbook={Views:[{RTL:true}]}; X.utils.book_append_sheet(wb,ws,'התאמה'); X.utils.book_append_sheet(wb,ws2,'תנועות שהותאמו');
     X.writeFile(wb,'התאמה '+R.dstr(x.end).replace(/\//g,'.')+'.xlsx');
   }
 

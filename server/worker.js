@@ -42,6 +42,13 @@ const ROLES = {
   reports: 'דנה, אחראית הדיווחים: מועדי מע"מ, מקדמות, ניכויים וביטוח לאומי, מה חסר מכל לקוח.',
   manager: 'נועם, מנהל המשרד: סדר היום של פואד, חלוקת עבודה בצוות, בדיקות מערכת.'
 };
+const EXPLAIN_SYSTEM = `אתה מנהל חשבונות בכיר במשרד רואי חשבון בישראל. קיבלת תוצאה של התאמת כרטסות בין הכרטסת שלנו לכרטסת של לקוח או ספק: הטבלה שמהדק בנה והתנועות שנשארו פתוחות.
+כתוב בעברית, קצר ומעשי, למי שעושה את ההתאמה:
+1. משפט אחד: מה מצב ההתאמה ומה הגורם העיקרי להפרש.
+2. לכל קבוצה של פערים: מה הסיבה הסבירה (למשל שיק שעוד לא נפרע, חשבונית שנרשמה בכרטיס אחר, זיכוי שלא נרשם, טעות הקלדה, הפרש מע"מ, רישום כפול, תשלום מתקופה קודמת), ולמה אתה חושב כך לפי הנתונים (תאריכים, סכומים, מספרי מסמכים, תנועות דומות).
+3. רשימת פעולות לפי סדר חשיבות: מה לבדוק, מה לבקש מהצד השני ומה לתקן אצלנו.
+השתמש רק בנתונים שקיבלת. אל תמציא מספרי מסמכים, סכומים או תאריכים. אם משהו לא ברור מהנתונים, כתוב מה צריך לבדוק כדי לדעת. בלי הקדמות ובלי סיכום כללי בסוף.`;
+
 function askSystem(to) {
   return `אתה ${ROLES[to] || ROLES.files} אתה עובד במשרד של פואד, רואה חשבון בישראל, ועונה לו ישירות.
 ענה בעברית, קצר, ברור ומעשי, כמו עובד מקצועי שמכיר את המשרד. השתמש רק בנתונים שקיבלת למטה. אם משהו לא מופיע בנתונים, אמור זאת בפשטות ואל תמציא שמות, סכומים או תאריכים.
@@ -84,7 +91,7 @@ export default {
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: h });
     const url = new URL(req.url);
     if (req.method === 'GET' && url.pathname === '/') return json({ ok: true, name: 'mahdek-api', model: env.MODEL, ready: !!env.ANTHROPIC_API_KEY }, 200, h);
-    if (req.method !== 'POST' || (url.pathname !== '/check' && url.pathname !== '/ask' && url.pathname !== '/ledger')) return json({ error: 'not_found' }, 404, h);
+    if (req.method !== 'POST' || !['/check', '/ask', '/ledger', '/explain'].includes(url.pathname)) return json({ error: 'not_found' }, 404, h);
 
     const auth = req.headers.get('Authorization') || '';
     if (!/^Bearer [A-Za-z0-9_\-]{20,}$/.test(auth)) return json({ error: 'auth' }, 401, h);
@@ -100,6 +107,20 @@ export default {
         method: 'POST',
         headers: { 'x-api-key': env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
         body: JSON.stringify({ model: env.ASK_MODEL || 'claude-haiku-5-5', max_tokens: 1200, system: askSystem(q.to), messages: [{ role: 'user', content: msg }] })
+      });
+      if (!r.ok) return json({ error: 'claude', status: r.status, detail: (await r.text()).slice(0, 300) }, 502, h);
+      const j = await r.json();
+      const answer = (j.content || []).map(c => c.text || '').join('').trim();
+      return json({ answer, model: j.model, usage: j.usage }, 200, h);
+    }
+    if (url.pathname === '/explain') {
+      // a reconciliation (built in the browser) -> what probably caused each gap and what to do
+      let q = null; try { q = await req.json(); } catch (_) { q = null; }
+      if (!q || typeof q.summary !== 'string' || !q.summary.trim() || q.summary.length > 60000) return json({ error: 'bad_data' }, 400, h);
+      const r = await fetch('https://api.anthropic.com/v1/messages', {
+        method: 'POST',
+        headers: { 'x-api-key': env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
+        body: JSON.stringify({ model: env.MODEL, max_tokens: 2500, system: EXPLAIN_SYSTEM, messages: [{ role: 'user', content: q.summary }] })
       });
       if (!r.ok) return json({ error: 'claude', status: r.status, detail: (await r.text()).slice(0, 300) }, 502, h);
       const j = await r.json();
