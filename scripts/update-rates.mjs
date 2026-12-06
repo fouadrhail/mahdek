@@ -74,7 +74,7 @@ async function interest() {
             .filter(x => x.d && isFinite(x.v)).sort((a, b) => a.d.localeCompare(b.d));
           let since = o.date.slice(0, 10);
           for (let i = hist.length - 1; i >= 0 && hist[i].v === o.value; i--) since = hist[i].d;
-          data.boi.rate = o.value; data.boi.since = since; data.boi.next = null;
+          data.boi.rate = o.value; data.boi.since = since;
         }
         data.boi.auto = true; log('interest ok', data.boi); return;
       }
@@ -101,8 +101,100 @@ async function cpi() {
   } catch (e) { log('cpi failed:', e.message); }
 }
 
+/* ---- interest decision dates ----
+   The Bank of Israel publishes the year's decision dates in advance. Known dates are kept in boi.schedule
+   (a seed list here, plus whatever its schedule pages list), and boi.next is always the first one from today on. */
+const SEED_DECISIONS = ['2027-01-04']; // from the Nov 23 2026 press release ("the next decision ... Monday, January 4, 2027")
+const HE_MONTHS = ['ינואר', 'פברואר', 'מרץ', 'אפריל', 'מאי', 'יוני', 'יולי', 'אוגוסט', 'ספטמבר', 'אוקטובר', 'נובמבר', 'דצמבר'];
+const EN_MONTHS = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december'];
+const iso = (y, m, d) => `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+const valid = (y, m, d) => { const t = new Date(Date.UTC(y, m - 1, d)); return t.getUTCFullYear() === y && t.getUTCMonth() === m - 1 && t.getUTCDate() === d; };
+// every date written on a page: 4.1.2027, 04/01/2027, 4 בינואר 2027, 4 ינואר 2027, January 4, 2027, 4 January 2027
+export function parseDecisionDates(html) {
+  const text = String(html).replace(/<[^>]+>/g, ' ').replace(/&nbsp;|&#160;/g, ' ').replace(/\s+/g, ' ');
+  const out = new Set();
+  const add = (y, m, d) => { y = +y; m = +m; d = +d; if (y < 100) y += 2000; if (y >= 2020 && y <= 2100 && valid(y, m, d)) out.add(iso(y, m, d)); };
+  for (const m of text.matchAll(/(?<!\d)(\d{1,2})[./](\d{1,2})[./](\d{4}|\d{2})(?!\d)/g)) add(m[3], m[2], m[1]);
+  for (const m of text.matchAll(/(?<!\d)(\d{4})-(\d{2})-(\d{2})(?!\d)/g)) add(m[1], m[2], m[3]);
+  const he = HE_MONTHS.join('|');
+  for (const m of text.matchAll(new RegExp(`(?<!\\d)(\\d{1,2})\\s+(?:ב|ל)?(${he})\\s*,?\\s*(\\d{4})`, 'g'))) add(m[3], HE_MONTHS.indexOf(m[2]) + 1, m[1]);
+  const en = EN_MONTHS.join('|');
+  for (const m of text.matchAll(new RegExp(`(${en})\\s+(\\d{1,2}),?\\s+(\\d{4})`, 'gi'))) add(m[3], EN_MONTHS.indexOf(m[1].toLowerCase()) + 1, m[2]);
+  for (const m of text.matchAll(new RegExp(`(?<!\\d)(\\d{1,2})\\s+(${en}),?\\s+(\\d{4})`, 'gi'))) add(m[3], EN_MONTHS.indexOf(m[2].toLowerCase()) + 1, m[1]);
+  return [...out].sort();
+}
+// the first decision on or after today (Israel date)
+export function nextDecision(schedule, today) {
+  return [...new Set(schedule)].sort().find(d => d >= today) || null;
+}
+const israelToday = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jerusalem' }).format(new Date());
+async function decisions() {
+  const today = israelToday(), y = +today.slice(0, 4);
+  const known = new Set([...(data.boi.schedule || []), ...SEED_DECISIONS, ...(data.boi.next ? [data.boi.next] : [])]);
+  const pages = [];
+  for (const yy of [y, y + 1]) {
+    pages.push(`https://www.boi.org.il/bank-of-israel/${yy}-${yy + 1}-interest-rate-dates/`, `https://www.boi.org.il/bank-of-israel/${yy}-interest-rate-dates/`);
+  }
+  for (const u of pages) {
+    try {
+      // a schedule page lists 8 decisions a year; keep only dates from a year back to two years ahead
+      const found = parseDecisionDates(await get(u)).filter(d => d >= iso(y - 1, 1, 1) && d <= iso(y + 2, 12, 31));
+      if (found.length >= 4) { found.forEach(d => known.add(d)); log('decisions from', u, found.join(' ')); }
+    } catch (e) { log('decisions page failed:', e.message); }
+  }
+  data.boi.schedule = [...known].filter(d => d >= iso(y - 1, 1, 1)).sort();
+  data.boi.next = nextDecision(data.boi.schedule, today);
+  log('next decision', data.boi.next);
+}
+
+/* ---- CPI index history (for the indexation calculator) ----
+   The CBS gives each month's index in the base in force at the time, and for months around a base change also in the
+   previous base. All months are chained into the newest base, so any two months can be compared. */
+function collectObs(x, out = []) {
+  if (!x || typeof x !== 'object') return out;
+  if ('year' in x && 'month' in x && !Array.isArray(x)) { out.push(x); return out; }
+  for (const v of Array.isArray(x) ? x : Object.values(x)) collectObs(v, out);
+  return out;
+}
+function basesOf(o) { // every {baseDesc, value} inside one observation
+  const out = {};
+  const walk = v => { if (!v || typeof v !== 'object') return; if ('baseDesc' in v && isFinite(+v.value) && +v.value > 0) out[v.baseDesc] = +v.value; else Object.values(v).forEach(walk); };
+  walk(o); return out;
+}
+export function chainIndex(json) {
+  const obs = collectObs(json).map(o => ({ month: `${o.year}-${String(o.month).padStart(2, '0')}`, bases: basesOf(o) }))
+    .filter(o => Object.keys(o.bases).length).sort((a, b) => a.month.localeCompare(b.month));
+  if (!obs.length) return null;
+  const months = new Map(); obs.forEach(o => months.set(o.month, { ...(months.get(o.month) || {}), ...o.bases }));
+  const list = [...months].sort((a, b) => a[0].localeCompare(b[0]));
+  // the newest base: the one the latest month is given in (if several, the one with the fewest months = the newest)
+  const count = {}; list.forEach(([, b]) => Object.keys(b).forEach(k => { count[k] = (count[k] || 0) + 1; }));
+  const lastBases = Object.keys(list[list.length - 1][1]);
+  const base = lastBases.sort((a, b) => count[a] - count[b])[0];
+  const out = [];
+  let factor = {}; factor[base] = 1; // multiply a value in base k by factor[k] to get the newest base
+  for (let i = list.length - 1; i >= 0; i--) {
+    const [month, b] = list[i];
+    // learn the factor of any base reported together with a base we can already convert
+    const knownK = Object.keys(b).find(k => factor[k] != null);
+    if (knownK == null) break; // a gap in the chain: stop at what is reliable
+    Object.keys(b).forEach(k => { if (factor[k] == null) factor[k] = factor[knownK] * b[knownK] / b[k]; });
+    out.push({ month, value: Math.round(b[knownK] * factor[knownK] * 1000) / 1000 });
+  }
+  return { base, months: out.reverse() };
+}
+async function cpiHistory() {
+  for (const n of [300, 240, 120]) {
+    try {
+      const c = chainIndex(await get(`https://api.cbs.gov.il/index/data/price?id=120010&format=json&download=false&last=${n}&lang=he`, 'json'));
+      if (c && c.months.length >= 12) { data.cpiIndex = c; log('cpi index ok', c.base, c.months.length, 'months'); return; }
+      log('cpi index: no chain from', n, 'months');
+    } catch (e) { log('cpi index failed:', e.message); }
+  }
+}
+
 if (process.argv[1] && import.meta.url.endsWith(process.argv[1].split('/').pop())) {
-  await Promise.all([fx(), interest(), cpi()]);
+  await Promise.all([fx(), interest(), cpi(), decisions(), cpiHistory()]);
   data.updated = new Date().toISOString();
   fs.writeFileSync(FILE, JSON.stringify(data, null, 2) + '\n');
 }

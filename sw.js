@@ -1,6 +1,11 @@
 /* מהדק: app shell is network-first so updates arrive at once; libraries are cached so the app also works offline. */
-const APP='mahdek-app-v73', LIBS='mahdek-libs-v1';
-const SHELL=['./','./index.html','./manifest.webmanifest','./favicon.svg','./icon-192.png','./icon-512.png'];
+/* VERSION must match the version in the footer of index.html (tests/check-site.mjs checks it). A new version = a new cache,
+   so every change to the site needs a new version number. */
+const VERSION='10.16';
+const APP='mahdek-app-'+VERSION, LIBS='mahdek-libs-v1';
+const SHELL=['./','./index.html','./manifest.webmanifest','./favicon.svg','./icon-192.png','./icon-512.png','./css/mahdek.css',
+  './js/filetype.js','./js/merge.js','./js/tools.js','./js/side.js','./js/tasks.js','./js/mail.js','./js/lab.js','./js/analysis.js',
+  './js/payroll-engine.js','./js/payroll.js','./js/reconcile-engine.js','./js/reconcile.js','./js/market.js','./js/dashboard.js'];
 const CDN='https://cdnjs.cloudflare.com/ajax/libs/';
 const LIB_URLS=[CDN+'pdf-lib/1.17.1/pdf-lib.min.js',CDN+'pdf.js/3.11.174/pdf.worker.min.js',CDN+'pdf.js/3.11.174/pdf.min.js',
   CDN+'mammoth/1.6.0/mammoth.browser.min.js',CDN+'xlsx/0.18.5/xlsx.full.min.js',CDN+'html2pdf.js/0.10.1/html2pdf.bundle.min.js',
