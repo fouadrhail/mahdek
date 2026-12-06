@@ -138,7 +138,9 @@ async function decisions() {
   for (const u of pages) {
     try {
       // a schedule page lists 8 decisions a year; keep only dates from a year back to two years ahead
-      const found = parseDecisionDates(await get(u)).filter(d => d >= iso(y - 1, 1, 1) && d <= iso(y + 2, 12, 31));
+      const page = await get(u);
+      if (process.env.RATES_DEBUG) { const t = page.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/g, ' ').replace(/<[^>]+>/g, ' | ').replace(/&nbsp;/g, ' ').replace(/\s*\|\s*(\|\s*)+/g, ' | ').replace(/\s+/g, ' '); const i = t.search(/20\d\d/); log('DEBUG page text:', t.slice(Math.max(0, i - 600), i + 2500)); }
+      const found = parseDecisionDates(page).filter(d => d >= iso(y - 1, 1, 1) && d <= iso(y + 2, 12, 31));
       if (found.length >= 4) { found.forEach(d => known.add(d)); log('decisions from', u, found.join(' ')); }
     } catch (e) { log('decisions page failed:', e.message); }
   }
@@ -186,7 +188,10 @@ export function chainIndex(json) {
 async function cpiHistory() {
   for (const n of [300, 240, 120]) {
     try {
-      const c = chainIndex(await get(`https://api.cbs.gov.il/index/data/price?id=120010&format=json&download=false&last=${n}&lang=he`, 'json'));
+      const raw = await get(`https://api.cbs.gov.il/index/data/price?id=120010&format=json&download=false&last=${n}&lang=he`, 'json');
+      if (process.env.RATES_DEBUG) { const o = collectObs(raw).sort((a, b) => (a.year * 100 + a.month) - (b.year * 100 + b.month)); log('DEBUG cpi obs', o.length, 'first/last:', JSON.stringify(o[0]), JSON.stringify(o[o.length - 1]));
+        const i = o.findIndex(x => x.year === 2025 && x.month === 1); [o[i - 2], o[i - 1], o[i], o[i + 1]].forEach(x => log('DEBUG around base change:', JSON.stringify(x))); log('DEBUG top keys:', JSON.stringify(Object.keys(raw)), JSON.stringify(raw).slice(0, 300)); }
+      const c = chainIndex(raw);
       if (c && c.months.length >= 12) { data.cpiIndex = c; log('cpi index ok', c.base, c.months.length, 'months'); return; }
       log('cpi index: no chain from', n, 'months');
     } catch (e) { log('cpi index failed:', e.message); }
