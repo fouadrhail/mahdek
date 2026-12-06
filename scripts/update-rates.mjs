@@ -110,8 +110,9 @@ const EN_MONTHS = ['january', 'february', 'march', 'april', 'may', 'june', 'july
 const iso = (y, m, d) => `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
 const valid = (y, m, d) => { const t = new Date(Date.UTC(y, m - 1, d)); return t.getUTCFullYear() === y && t.getUTCMonth() === m - 1 && t.getUTCDate() === d; };
 // every date written on a page: 4.1.2027, 04/01/2027, 4 בינואר 2027, 4 ינואר 2027, January 4, 2027, 4 January 2027
+export const decodeEntities = h => String(h).replace(/&#x([0-9a-f]+);/gi, (_, x) => String.fromCodePoint(parseInt(x, 16))).replace(/&#(\d+);/g, (_, d) => String.fromCodePoint(+d)).replace(/&quot;/g, '"').replace(/&amp;/g, '&');
 export function parseDecisionDates(html) {
-  const text = String(html).replace(/<[^>]+>/g, ' ').replace(/&nbsp;|&#160;/g, ' ').replace(/\s+/g, ' ');
+  const text = decodeEntities(html).replace(/<[^>]+>/g, ' ').replace(/&nbsp;|&#160;/g, ' ').replace(/\s+/g, ' ');
   const out = new Set();
   const add = (y, m, d) => { y = +y; m = +m; d = +d; if (y < 100) y += 2000; if (y >= 2020 && y <= 2100 && valid(y, m, d)) out.add(iso(y, m, d)); };
   for (const m of text.matchAll(/(?<!\d)(\d{1,2})[./](\d{1,2})[./](\d{4}|\d{2})(?!\d)/g)) add(m[3], m[2], m[1]);
@@ -139,7 +140,7 @@ async function decisions() {
     try {
       // a schedule page lists 8 decisions a year; keep only dates from a year back to two years ahead
       const page = await get(u);
-      if (process.env.RATES_DEBUG) { const t = page.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/g, ' ').replace(/<[^>]+>/g, ' | ').replace(/&nbsp;/g, ' ').replace(/\s*\|\s*(\|\s*)+/g, ' | ').replace(/\s+/g, ' '); const i = t.search(/20\d\d/); log('DEBUG page text:', t.slice(Math.max(0, i - 600), i + 2500)); }
+      if (process.env.RATES_DEBUG) { const t = decodeEntities(page).replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/g, ' ').replace(/<[^>]+>/g, ' | ').replace(/&nbsp;/g, ' ').replace(/\s*\|\s*(\|\s*)+/g, ' | ').replace(/\s+/g, ' '); const i = t.search(/\d{1,2}[./]\d{1,2}[./]20\d\d/); log('DEBUG page text:', t.slice(Math.max(0, i - 1200), i + 2500)); }
       const found = parseDecisionDates(page).filter(d => d >= iso(y - 1, 1, 1) && d <= iso(y + 2, 12, 31));
       if (found.length >= 4) { found.forEach(d => known.add(d)); log('decisions from', u, found.join(' ')); }
     } catch (e) { log('decisions page failed:', e.message); }
@@ -150,8 +151,10 @@ async function decisions() {
 }
 
 /* ---- CPI index history (for the indexation calculator) ----
-   The CBS gives each month's index in the base in force at the time, and for months around a base change also in the
-   previous base. All months are chained into the newest base, so any two months can be compared. */
+   The CBS gives each month's index in the base in force at the time ("2024 ממוצע" from January 2025, "2022 ממוצע" before).
+   A base "average of year Y = 100" is linked to the base before it by the average of year Y's twelve months in that older base,
+   which is how the CBS defines the new base. All months are chained into the newest base, so any two months can be compared.
+   (If the CBS ever gives a month in both bases, that month links them directly.) */
 function collectObs(x, out = []) {
   if (!x || typeof x !== 'object') return out;
   if ('year' in x && 'month' in x && !Array.isArray(x)) { out.push(x); return out; }
@@ -165,23 +168,30 @@ function basesOf(o) { // every {baseDesc, value} inside one observation
 }
 export function chainIndex(json) {
   const obs = collectObs(json).map(o => ({ month: `${o.year}-${String(o.month).padStart(2, '0')}`, bases: basesOf(o) }))
-    .filter(o => Object.keys(o.bases).length).sort((a, b) => a.month.localeCompare(b.month));
+    .filter(o => Object.keys(o.bases).length);
   if (!obs.length) return null;
   const months = new Map(); obs.forEach(o => months.set(o.month, { ...(months.get(o.month) || {}), ...o.bases }));
   const list = [...months].sort((a, b) => a[0].localeCompare(b[0]));
-  // the newest base: the one the latest month is given in (if several, the one with the fewest months = the newest)
   const count = {}; list.forEach(([, b]) => Object.keys(b).forEach(k => { count[k] = (count[k] || 0) + 1; }));
-  const lastBases = Object.keys(list[list.length - 1][1]);
-  const base = lastBases.sort((a, b) => count[a] - count[b])[0];
+  const base = Object.keys(list[list.length - 1][1]).sort((a, b) => count[a] - count[b])[0];
+  const yearOf = k => { const m = /(\d{4})/.exec(k); return m ? +m[1] : null; };
+  // the average of year y's months in base k, when all twelve are there
+  const avgYear = (k, y) => { const v = list.filter(([m, b]) => +m.slice(0, 4) === y && b[k] != null).map(([, b]) => b[k]); return v.length === 12 ? v.reduce((t, x) => t + x, 0) / 12 : null; };
+  const factor = { [base]: 1 }; // a value in base k times factor[k] = the value in the newest base
+  const learn = b => {
+    Object.keys(b).forEach(k => { // a month given in two bases links them
+      if (factor[k] != null) return; const kn = Object.keys(b).find(x => factor[x] != null); if (kn) factor[k] = factor[kn] * b[kn] / b[k]; });
+    Object.keys(b).forEach(k => { // the base year's average
+      if (factor[k] != null) return;
+      for (const n of Object.keys(factor)) { const y = yearOf(n); const avg = y && avgYear(k, y); if (avg) { factor[k] = factor[n] * 100 / avg; return; } } });
+  };
   const out = [];
-  let factor = {}; factor[base] = 1; // multiply a value in base k by factor[k] to get the newest base
   for (let i = list.length - 1; i >= 0; i--) {
     const [month, b] = list[i];
-    // learn the factor of any base reported together with a base we can already convert
-    const knownK = Object.keys(b).find(k => factor[k] != null);
-    if (knownK == null) break; // a gap in the chain: stop at what is reliable
-    Object.keys(b).forEach(k => { if (factor[k] == null) factor[k] = factor[knownK] * b[knownK] / b[k]; });
-    out.push({ month, value: Math.round(b[knownK] * factor[knownK] * 1000) / 1000 });
+    learn(b);
+    const k = Object.keys(b).find(x => factor[x] != null);
+    if (k == null) break; // a gap in the chain: stop at what is reliable
+    out.push({ month, value: Math.round(b[k] * factor[k] * 1000) / 1000 });
   }
   return { base, months: out.reverse() };
 }
@@ -190,7 +200,7 @@ async function cpiHistory() {
     try {
       const raw = await get(`https://api.cbs.gov.il/index/data/price?id=120010&format=json&download=false&last=${n}&lang=he`, 'json');
       if (process.env.RATES_DEBUG) { const o = collectObs(raw).sort((a, b) => (a.year * 100 + a.month) - (b.year * 100 + b.month)); log('DEBUG cpi obs', o.length, 'first/last:', JSON.stringify(o[0]), JSON.stringify(o[o.length - 1]));
-        const i = o.findIndex(x => x.year === 2025 && x.month === 1); [o[i - 2], o[i - 1], o[i], o[i + 1]].forEach(x => log('DEBUG around base change:', JSON.stringify(x))); log('DEBUG top keys:', JSON.stringify(Object.keys(raw)), JSON.stringify(raw).slice(0, 300)); }
+        const i = o.findIndex(x => x.year === 2025 && x.month === 1); [o[i - 2], o[i - 1], o[i], o[i + 1]].forEach(x => log('DEBUG around base change:', JSON.stringify(x))); log('DEBUG paging:', JSON.stringify(raw.paging)); }
       const c = chainIndex(raw);
       if (c && c.months.length >= 12) { data.cpiIndex = c; log('cpi index ok', c.base, c.months.length, 'months'); return; }
       log('cpi index: no chain from', n, 'months');

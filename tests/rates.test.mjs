@@ -46,3 +46,32 @@ test('chainIndex: months in an older base are chained into the newest one', () =
 test('chainIndex: nothing usable gives null', () => {
   assert.equal(chainIndex({ error: 'x' }), null);
 });
+
+test('chainIndex: as the CBS sends it, one base per month, linked by the base year average', () => {
+  const ob = (y, m, desc, v) => ({ year: y, month: m, currBase: { baseDesc: desc, value: v }, prevBase: null });
+  const date = [];
+  const old = [107.0, 107.2, 107.5, 107.9, 108.0, 108.3, 108.6, 108.9, 109.0, 109.2, 108.7, 108.4]; // 2024 in the 2022 base
+  old.forEach((v, i) => date.push(ob(2024, i + 1, '2022 ממוצע', v)));
+  date.push(ob(2023, 12, '2022 ממוצע', 106.5), ob(2025, 1, '2024 ממוצע', 101.5), ob(2025, 2, '2024 ממוצע', 101.5));
+  const c = chainIndex({ month: [{ code: 120010, date: date.reverse() }], paging: {} });
+  assert.equal(c.base, '2024 ממוצע');
+  assert.equal(c.months.length, 15);
+  assert.equal(c.months[0].month, '2023-12');
+  const avg = old.reduce((a, b) => a + b, 0) / 12;
+  const v = Object.fromEntries(c.months.map(m => [m.month, m.value]));
+  assert.equal(v['2024-12'], Math.round(108.4 * 100 / avg * 1000) / 1000);
+  assert.equal(v['2025-01'], 101.5);
+  // the 2024 months average 100 in the new base, as the CBS defines it
+  const a24 = c.months.filter(m => m.month.startsWith('2024')).reduce((t, m) => t + m.value, 0) / 12;
+  assert.ok(Math.abs(a24 - 100) < 0.001);
+});
+
+test('chainIndex: stops where the base year is incomplete', () => {
+  const ob = (y, m, desc, v) => ({ year: y, month: m, currBase: { baseDesc: desc, value: v } });
+  const c = chainIndex({ month: [{ date: [ob(2024, 12, '2022 ממוצע', 108.4), ob(2025, 1, '2024 ממוצע', 101.5)] }] });
+  assert.deepEqual(c.months.map(m => m.month), ['2025-01']);
+});
+
+test('parseDecisionDates: Hebrew written as HTML entities', () => {
+  assert.deepEqual(parseDecisionDates('<td>4 &#x5D1;&#x5D9;&#x5E0;&#x5D5;&#x5D0;&#x5E8; 2027</td>'), ['2027-01-04']);
+});
