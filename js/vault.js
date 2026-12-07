@@ -68,14 +68,14 @@
     if(!dlg){
       dlg=document.createElement('dialog'); dlg.className='vlogin'; dlg.setAttribute('aria-labelledby','vlT');
       dlg.innerHTML='<form id="vlForm" action="#" autocomplete="on"><h2 id="vlT">כניסה למהדק</h2>'+
-        '<p>פעם אחת בכל מכשיר. אחרי הכניסה הדפדפן יציע לשמור את הסיסמה, ומאז הכניסה תהיה אוטומטית, גם אחרי מחיקת היסטוריה.</p>'+
+        '<p>כדי שהשכר, הארכיון והדואר יהיו זהים בכל מכשיר. אחרי הכניסה הדפדפן יציע לשמור את הסיסמה – כדאי לאשר, ואז הכניסה הבאה אוטומטית, גם אחרי מחיקת היסטוריה.</p>'+
         '<label>שם משתמש<input name="username" id="vlUser" autocomplete="username" value="מהדק" spellcheck="false"></label>'+
         '<label>סיסמה (מפתח הגישה, github_pat_…)<input name="password" id="vlPass" type="password" autocomplete="current-password" spellcheck="false" required></label>'+
         '<p class="vl-msg" id="vlMsg" role="status"></p>'+
-        '<div class="vl-acts"><button type="submit" class="py-btn dark" id="vlGo">כניסה</button><button type="button" class="py-btn" id="vlNo">ביטול</button></div></form>';
+        '<div class="vl-acts"><button type="submit" class="py-btn dark" id="vlGo">כניסה</button><button type="button" class="py-btn" id="vlNo">המשך בלי כניסה</button></div></form>';
       document.body.appendChild(dlg);
       const f=dlg.querySelector('form'), msg=dlg.querySelector('#vlMsg');
-      dlg.querySelector('#vlNo').onclick=()=>dlg.close();
+      dlg.querySelector('#vlNo').onclick=()=>{ try{ sessionStorage.setItem('mahdek.skipLogin','1'); }catch(_){} dlg.close(); };
       f.addEventListener('submit',async e=>{ e.preventDefault(); const t=dlg.querySelector('#vlPass').value.trim(); if(!t) return;
         msg.textContent='בודק…'; const r=await check(t);
         if(r==='bad'){ msg.textContent='הסיסמה לא התקבלה. אולי פג התוקף של המפתח: אפשר ליצור חדש ב־GitHub.'; return; }
@@ -88,9 +88,13 @@
   }
   /* after the browser was cleared: Chrome and Android sign in again from the saved password, without typing */
   async function autoLogin(){
-    if(tok()||!window.PasswordCredential||!navigator.credentials) return;
-    try{ const c=await navigator.credentials.get({password:true,mediation:'optional'}); if(!c||!c.password) return;
-      if(await check(c.password)!=='bad'){ keep(c.password); location.reload(); } }catch(_){}
+    if(tok()) return;
+    if(window.PasswordCredential&&navigator.credentials){
+      try{ const c=await navigator.credentials.get({password:true,mediation:'optional'});
+        if(c&&c.password&&await check(c.password)!=='bad'){ keep(c.password); location.reload(); return; } }catch(_){} }
+    /* not signed in: the sign-in screen opens by itself, once per visit (skipping it keeps working on this device only) */
+    let skip=false; try{ skip=sessionStorage.getItem('mahdek.skipLogin')==='1'; }catch(_){}
+    if(!skip) login();
   }
   window.addEventListener('load',()=>setTimeout(autoLogin,400));
   window.__mhVault={login,hasKey:()=>!!tok(),getJson,putJson,updateJson,putFile,getBlob,remove,badge,setPending,state:()=>S,on:f=>{ subs.add(f); return ()=>subs.delete(f); }};
