@@ -1198,3 +1198,117 @@ a.ml-btn,a.ml-btn:visited{color:var(--ink);text-decoration:none}
 .rc-notes li{margin:4px 0}.rc-notes .rc-d{margin-top:2px}
 .rc-tb{table-layout:fixed}.rc-tb td.n{width:8.5em}
 @media (max-width:640px){.rc-it td.ty{white-space:normal}.rc-tb td.n{width:7.5em}}
+
+/* ===== Mastercard-inspired theme (see DESIGN.md): warm cream canvas, ink pills, big radii, soft halos =====
+   Kept last so it wins over the earlier layers. Hebrew needs Rubik (Sofia Sans has no Hebrew),
+   loaded as a variable font so the 450 body weight works. */
+:root{
+  --mc-canvas:#F3F0EE; --mc-lifted:#FCFBFA; --mc-white:#FFFFFF; --mc-ink:#141413; --mc-charcoal:#262627;
+  --mc-slate:#696969; --mc-taupe:#D1CDC7; --mc-ghost:#E8E2DA; --mc-signal:#CF4500; --mc-orbit:#F37338; --mc-clay:#9A3A0A; --mc-link:#3860BE;
+  --bg:var(--mc-canvas); --bg-2:var(--mc-canvas); --desk:var(--mc-lifted); --paper:var(--mc-white); --soft:#EEEAE6;
+  --ink:var(--mc-ink); --muted:var(--mc-slate); --rule:#E3DED8; --side-rule:#E3DED8; --navy:var(--mc-ink);
+  --cobalt:var(--mc-ink); --cobalt-ink:var(--mc-canvas); --cobalt-soft:#EEEAE6; --accent:var(--mc-signal);
+  --note-bg:var(--mc-white); --note-rule:#E3DED8; --dl-bg:var(--mc-white); --dl-rule:#E3DED8; --tray-bg:var(--mc-lifted);
+  --sec:transparent; --on-bg:var(--mc-ink); --on-bg-muted:var(--mc-slate);
+  --mc-halo:0 24px 48px rgba(0,0,0,.08); --mc-lift:0 4px 24px rgba(0,0,0,.04);
+  --font-display:"Rubik",system-ui,"Segoe UI",Arial,sans-serif; --font-body:"Rubik",system-ui,"Segoe UI",Arial,sans-serif;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --mc-ink:#F3F0EE; --mc-slate:#A8A29B; --mc-ghost:#262523; --mc-orbit:#F37338; --mc-link:#8FA9E8;
+  --bg:#141413; --bg-2:#141413; --desk:#1A1A19; --paper:#1E1E1D; --soft:#262524;
+  --ink:#F3F0EE; --muted:#A8A29B; --rule:#2F2E2C; --side-rule:#2F2E2C; --navy:#F3F0EE;
+  --cobalt:#F3F0EE; --cobalt-ink:#141413; --cobalt-soft:#262524; --accent:#F37338;
+  --note-bg:#1E1E1D; --note-rule:#2F2E2C; --dl-bg:#1E1E1D; --dl-rule:#2F2E2C; --tray-bg:#1A1A19;
+  --on-bg:#F3F0EE; --on-bg-muted:#A8A29B; --mc-halo:0 24px 48px rgba(0,0,0,.35); --mc-lift:0 4px 24px rgba(0,0,0,.25); color-scheme:dark}}
+:root[data-theme="dark"]{
+  --mc-ink:#F3F0EE; --mc-slate:#A8A29B; --mc-ghost:#262523; --mc-orbit:#F37338; --mc-link:#8FA9E8;
+  --bg:#141413; --bg-2:#141413; --desk:#1A1A19; --paper:#1E1E1D; --soft:#262524;
+  --ink:#F3F0EE; --muted:#A8A29B; --rule:#2F2E2C; --side-rule:#2F2E2C; --navy:#F3F0EE;
+  --cobalt:#F3F0EE; --cobalt-ink:#141413; --cobalt-soft:#262524; --accent:#F37338;
+  --note-bg:#1E1E1D; --note-rule:#2F2E2C; --dl-bg:#1E1E1D; --dl-rule:#2F2E2C; --tray-bg:#1A1A19;
+  --on-bg:#F3F0EE; --on-bg-muted:#A8A29B; --mc-halo:0 24px 48px rgba(0,0,0,.35); --mc-lift:0 4px 24px rgba(0,0,0,.25); color-scheme:dark}
+body[data-tab]{--sec:transparent}
+
+/* type: one family, 450 body, 500 headings with -2% tracking */
+body{font-weight:450;font-size:16px;line-height:1.4;color:var(--ink)}
+h1,h2,h3,.brand h1,.head h2,.t-head h2,.soon h2,.about h2,.about h3,.tray strong,.sum b{font-weight:500;letter-spacing:-.02em}
+.brand h1{font-size:clamp(2.4rem,5vw,4rem);line-height:1}
+a{color:var(--mc-link)}
+b,strong{font-weight:600}
+
+/* eyebrow labels: tiny orange dot + uppercase-style tracking (Hebrew has no case, so just weight + tracking) */
+.side h3,.t-group h3{font-size:.8rem;font-weight:700;letter-spacing:.04em;color:var(--ink)}
+.side h3::before,.t-group h3::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--mc-signal);flex:none;display:inline-block;margin-inline-end:6px;vertical-align:middle}
+.side h3 svg{display:none}
+
+/* buttons: outlined pill by default, ink pill for the main action */
+button{border-radius:20px;border:1.5px solid var(--rule);background:var(--paper);color:var(--ink);font-weight:450;transition:transform .08s,border-color .12s,background .12s}
+button:hover{border-color:var(--ink)}
+button:active:not(:disabled){transform:scale(.97)}
+button:focus-visible{outline:2px solid var(--mc-orbit);outline-offset:3px}
+.go,.t-add .go{background:var(--ink);color:var(--cobalt-ink);border:1.5px solid var(--ink);border-radius:20px;font-weight:500;letter-spacing:-.02em;padding:11px 26px;box-shadow:none}
+.go:hover{opacity:1;filter:none;background:var(--mc-charcoal);border-color:var(--mc-charcoal)}
+:root[data-theme="dark"] .go:hover{background:#fff;border-color:#fff}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .go:hover{background:#fff;border-color:#fff}}
+.go2{background:var(--paper);color:var(--ink);border:1.5px solid var(--ink);border-radius:20px;font-weight:450}
+.go2:hover:not(:disabled){background:var(--soft)}
+.go:disabled,.go2:disabled{opacity:.35}
+
+/* inputs: pills with a quiet border */
+input[type=text],input[type=date],input[type=number],input[type=search],input[type=email],input[type=password],select,textarea{border-radius:20px}
+textarea{border-radius:24px}
+.field{background:var(--soft);border:1px solid transparent;border-radius:999px}
+.field:focus-within,.t-add input:focus-visible{outline:2px solid var(--mc-orbit);outline-offset:2px}
+input[type=checkbox],input[type=radio]{accent-color:var(--ink)}
+
+/* surfaces: big radii, borders where needed, soft halos instead of hard shadows */
+.work{background:var(--paper);border:0;border-top:0;border-radius:40px;padding:32px 36px 16px;box-shadow:var(--mc-halo)}
+.side .card,.side .card.note,.side .card.receipt{background:var(--paper);border:0;border-radius:32px;padding:20px 22px;box-shadow:var(--mc-lift)}
+.soon,.lb-teach{border-radius:32px;border:0;background:var(--paper);box-shadow:var(--mc-lift);padding:22px 24px}
+.about-grid>div{border-radius:32px;border:0;background:var(--desk);box-shadow:none;padding:22px 24px}
+.rows,.t-list{border-radius:24px}
+.bar-in{border:0!important;border-radius:32px;box-shadow:var(--mc-halo);padding:12px 14px 12px 20px}
+.calpop .mcal{border:0;border-radius:32px;box-shadow:var(--mc-halo)}
+.tray{background:var(--tray-bg);border:1.5px dashed var(--mc-taupe);border-radius:40px;padding:48px 24px}
+.tray:hover,.tray.over{border-color:var(--mc-orbit);background:var(--paper)}
+.tray .plus{width:56px;height:56px;border-radius:50%;background:var(--ink);color:var(--cobalt-ink);border:0;box-shadow:var(--mc-lift)}
+.soon-box{border-radius:40px;border-color:var(--mc-taupe)}
+
+/* navigation: floating white pill with ink active state; secondary tabs as a softer pill row */
+.mainnav{background:var(--paper);border:0;border-radius:999px;box-shadow:var(--mc-lift);padding:6px}
+.mainnav button{border:0;border-radius:999px;font-weight:500;font-size:1rem;letter-spacing:-.02em;padding:12px 22px;min-height:48px}
+.mainnav button:hover{background:var(--soft)}
+.mainnav button[aria-selected="true"]{background:var(--ink);color:var(--cobalt-ink);box-shadow:none}
+.tabs{background:var(--soft);border-radius:999px;padding:5px}
+.tabs button{border-radius:999px;color:var(--muted)}
+.tabs button[aria-selected="true"]{background:var(--paper);color:var(--ink);box-shadow:var(--mc-lift)}
+.hclock{border:0;box-shadow:var(--mc-lift)}
+.soon-pill,.dlist .left{border-radius:999px}
+.dlist .today .left,.mc-d.today{background:var(--ink);color:var(--cobalt-ink)}
+.dlist .soon .left{background:#FBE7DC;color:var(--mc-clay)}
+:root[data-theme="dark"] .dlist .soon .left{background:#3A2216;color:#F7A57D}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .dlist .soon .left{background:#3A2216;color:#F7A57D}}
+.mc-d{border-radius:50%;aspect-ratio:1;min-height:0}
+
+/* progress and accents in the orbit orange, the only bright colour */
+.progress i{background:var(--mc-orbit)}
+.status.ok{color:var(--ink)}
+
+/* the desk props (coffee ring, index flags, washi tape, pushpin) fight the calm editorial look */
+.wrap::before,.flags,.washi,.pushpin{display:none}
+.work .clip{color:var(--mc-taupe)}
+
+/* footer: warm ink band */
+footer.ver{margin:40px calc(-1*max(16px,env(safe-area-inset-left,0px))) 0;padding:28px 16px calc(28px + env(safe-area-inset-bottom,0px));background:#141413;color:#A8A29B;font-size:.85rem}
+footer.ver .mini-stapler{color:#696969}
+:root[data-theme="dark"] footer.ver{background:#0C0C0B}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) footer.ver{background:#0C0C0B}}
+
+@media (max-width:640px){
+  .work{border-radius:28px;padding:20px 16px 12px}
+  .side .card,.about-grid>div{border-radius:24px}
+  .tray{border-radius:28px;padding:32px 16px}
+  .mainnav{border-radius:28px}
+  .mainnav button{border-radius:999px}
+  .bar-in{border-radius:28px}
+}
