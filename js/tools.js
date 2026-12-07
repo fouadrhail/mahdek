@@ -26,6 +26,31 @@
   $('t-convert').addEventListener('click',()=>{location.hash='files';show('files');});
   $('t-edit').addEventListener('click',()=>{location.hash='pages';show('pages');});
   $('t-sign').addEventListener('click',()=>{location.hash='sign';show('sign');});
+  /* the main bar: the tools used every day, the rest under "עוד" */
+  (function(){
+    const nav=document.querySelector('.mainnav'); if(!nav) return;
+    ['m-pay','m-arc','m-files','m-rec'].forEach(id=>{ const b=$(id); if(b) nav.appendChild(b); });
+    const wrap=document.createElement('div'); wrap.className='navmore';
+    const more=document.createElement('button'); more.type='button'; more.id='m-more'; more.setAttribute('aria-haspopup','true'); more.setAttribute('aria-expanded','false');
+    more.innerHTML='<svg viewBox="0 0 24 24" width="17" height="17" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg><span>עוד</span>';
+    const menu=document.createElement('div'); menu.className='navmenu'; menu.hidden=true;
+    ['m-tasks','m-an'].forEach(id=>{ const b=$(id); if(b) menu.appendChild(b); });
+    wrap.append(more,menu); nav.appendChild(wrap);
+    const close=()=>{ menu.hidden=true; more.setAttribute('aria-expanded','false'); };
+    more.addEventListener('click',e=>{ e.stopPropagation(); menu.hidden=!menu.hidden; more.setAttribute('aria-expanded',String(!menu.hidden)); });
+    menu.addEventListener('click',close); document.addEventListener('click',e=>{ if(!wrap.contains(e.target)) close(); });
+    document.addEventListener('keydown',e=>{ if(e.key==='Escape') close(); });
+    const mark=()=>{ const on=[...menu.querySelectorAll('button')].find(b=>b.getAttribute('aria-selected')==='true'); more.classList.toggle('on',!!on);
+      let t='עוד'; if(on){ const k=on.cloneNode(true); k.querySelectorAll('.nbadge').forEach(x=>x.remove()); t=k.textContent.trim(); } more.querySelector('span').textContent=t; };
+    new MutationObserver(mark).observe(menu,{subtree:true,attributes:true,attributeFilter:['aria-selected']}); setTimeout(mark,0);
+  })();
+  /* the side column (rates, markets, reporting dates) is folded until opened; each device remembers */
+  (function(){
+    const t=$('sideTog'), b=$('sideBody'); if(!t||!b) return; const K='mahdek.side.open';
+    const set=o=>{ b.hidden=!o; t.setAttribute('aria-expanded',String(o)); document.body.classList.toggle('side-off',!o); try{ localStorage.setItem(K,o?'1':'0'); }catch(_){} };
+    let o=false; try{ o=localStorage.getItem(K)==='1'; }catch(_){} set(o);
+    t.addEventListener('click',()=>set(b.hidden));
+  })();
   window.addEventListener('hashchange',()=>show(location.hash.slice(1)));
   show(location.hash.slice(1));
 
