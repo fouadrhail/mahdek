@@ -1183,3 +1183,18 @@ a.ml-btn,a.ml-btn:visited{color:var(--ink);text-decoration:none}
 .calc-out:empty{display:none}
 .calc-out .big{display:block;font-size:1.25rem;font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums}
 .calc-out .bad{color:var(--bad)}
+
+/* ledger analysis (ניתוח הכרטסת) */
+.rc-an{margin-top:8px}
+.rc-an h4{margin:10px 0 4px;font-size:.85rem;font-weight:600}
+.rc-an-p{margin:4px 0;font-size:.82rem}
+.rc-an-n{margin:2px 0 6px;font-size:.75rem;color:var(--muted)}
+.rc-ty td small.gs{color:var(--muted);font-size:.72rem;margin-inline-start:4px}
+.rc-it td.ty{color:var(--muted);white-space:nowrap}
+.rc-age{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:6px;margin:4px 0}
+.rc-ag{border:1px solid var(--rule);border-radius:10px;padding:6px 8px;display:flex;flex-direction:column;gap:1px;min-width:0}
+.rc-ag span{font-size:.75rem;color:var(--muted)}.rc-ag b{font-variant-numeric:tabular-nums;direction:ltr;text-align:end}.rc-ag small{font-size:.72rem;color:var(--muted)}
+.rc-ag.bad{border-color:var(--bad)}.rc-ag.bad b{color:var(--bad)}
+.rc-notes li{margin:4px 0}.rc-notes .rc-d{margin-top:2px}
+.rc-tb{table-layout:fixed}.rc-tb td.n{width:8.5em}
+@media (max-width:640px){.rc-it td.ty{white-space:normal}.rc-tb td.n{width:7.5em}}

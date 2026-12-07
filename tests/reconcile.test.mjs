@@ -299,3 +299,45 @@ test('fromJson: document type, unsure lines and the printed closing balance', ()
   assert.equal(L.breaks.length, 1);
   assert.equal(L.breaks[0].close, true);
 });
+
+test('typeOf: what a bookkeeper would call each line', () => {
+  const t = (text, delta = 100, kind = '') => R.typeOf({ text, delta, kind });
+  assert.equal(t('חשבונית מס 1234').label, 'חשבונית מס');
+  assert.equal(t('חש 3319969').sure, false);                       // a short code is a guess
+  assert.equal(t('חשבונית זיכוי 55').t, 'credit');
+  assert.equal(t('ביטול יתרה').t, 'close');
+  assert.equal(t('ב.יתרה 172045').t, 'close');
+  assert.equal(t('צק שחוזר- מזרחי').t, 'bounce');
+  assert.equal(t('מיון תשלום 402486').t, 'move');
+  assert.equal(t('RC259006786 פריסת חורף קופה ראשית').label, 'פריסת תשלומים');
+  assert.equal(t('מכר 12.24').t, 'sell');
+  assert.equal(t('כלום', 0).t, 'zero');
+  assert.equal(t('', 50, 'pay').label, 'כנראה תשלום');
+});
+
+test('reconcile: lines of 0 are left out and reported', () => {
+  const A = R.fromSheet([H, ['01/10/2026', '1001', 'חשבונית', 500, '', 500], ['02/10/2026', '1002', 'חשבונית', '0.00', '', 500]]);
+  const B = R.fromSheet([H, ['01/10/2026', '1001', 'חשבונית', '', 500, -500]]);
+  const x = R.reconcile(A, B, 20261031);
+  assert.equal(x.zeros.a.length, 1);
+  assert.equal(x.check, 0);
+  assert.ok(!x.lines.some(l => l.items.some(r => Math.abs(r.delta) < 0.005)));
+});
+
+test('analyze: open invoices by age, balance write-offs, kinds of movement', () => {
+  const L = R.fromSheet([H,
+    ['01/01/2026', '1001', 'חשבונית', 1000, '', 1000],
+    ['15/01/2026', '1002', 'חשבונית', 500, '', 1500],
+    ['01/02/2026', '7001', 'העברה בנקאית', '', 1000, 500],
+    ['20/04/2026', '1003', 'חשבונית', 300, '', 800],
+    ['30/04/2026', '', 'ביטול יתרה', '', 0.4, 799.6],
+    ['30/04/2026', '1004', 'חשבונית', '0.00', '', 799.6]
+  ]);
+  const A = R.analyze(L, 20260430);
+  assert.equal(A.zeros.length, 1);
+  assert.equal(A.openSum, 799.6);
+  assert.equal(A.payDays, 31);                                       // invoice 1/1 paid 1/2
+  assert.ok(A.types.some(g => g.t === 'close'));
+  assert.ok(A.notes.some(n => /ביטולי יתרה/.test(n.text)));
+  assert.equal(A.buckets[3].sum, 499.6);                             // 1/15 invoice, less the 0.40 written off, older than 90 days
+});

@@ -112,7 +112,8 @@
       (L.overlaps||[]).forEach(o=>w.push(['',o.n===1?`עמוד ${o.page} חוזר על שורה אחת מהעמוד שלפניו. לקחתי אותה פעם אחת.`:`עמוד ${o.page} חוזר על ${o.n} שורות מהעמוד שלפניו. לקחתי אותן פעם אחת.`]));
       const un=L.rows.filter(r=>r.unsure).length; if(un) w.push(['warn',un===1?'שורה אחת לא הייתה קריאה לגמרי. כדאי לבדוק אותה מול הצילום (מסומנת בצהוב).':`${un} שורות לא היו קריאות לגמרי. כדאי לבדוק אותן מול הצילום (מסומנות בצהוב).`]);
       if(w.length){ const ul=el('ul','rc-chk'); w.forEach(([c,t])=>ul.appendChild(el('li',c,t))); box.appendChild(ul); }
-      if(x.note) box.appendChild(el('p','rc-msg',x.note)); }
+      if(x.note) box.appendChild(el('p','rc-msg',x.note));
+      box.appendChild(analysisPanel(L,side)); }
     const acts=el('div','rc-acts');
     if(x.files.some(f=>isPdf(f)||isImg(f))){ const b=el('button','py-btn','קריאה עם Claude'); b.type='button'; b.title='כשהקריאה במחשב לא מדויקת, Claude קורא כל עמוד (עולה קרדיט)'; b.onclick=()=>load(side,x.files,true); acts.appendChild(b); }
     const add=el('button','py-btn','הוספת עמודים'); add.type='button'; add.title='עוד צילומים או קבצים של אותה כרטסת, לפי הסדר'; add.onclick=()=>{ addTo=side; $('rc-'+side+'-f').click(); }; acts.appendChild(add);
@@ -120,6 +121,31 @@
     box.appendChild(acts);
   }
   let addTo=null;
+  /* one ledger read like a bookkeeper would: what kinds of movement are in it, which invoices are still open and how old, how fast they pay, what to check */
+  function analysisPanel(L,side){
+    const end=$('rcEnd')&&$('rcEnd').value?endNum():null; const A=R.analyze(L,end); const d=el('details','rc-d rc-an');
+    d.appendChild(el('summary',null,'ניתוח הכרטסת'+(A?` · ${A.types.length} סוגי תנועות`+(A.notes.some(n=>n.lvl==='bad')?' · יש מה לבדוק':''):'')));
+    if(!A) return d;
+    const inv=A.invSign, st=v=>Math.abs(v)<0.01?'מאוזן':Math.sign(v)===inv?'חשבוניות פתוחות':'שולם יותר מהחשבוניות';
+    d.appendChild(el('p','rc-an-p',`${R.dstr(A.from)} עד ${R.dstr(A.to)} · ${A.n} תנועות · פתיחה ${fmt(A.opening)} · סגירה ${fmt(A.close)} (${st(A.close)})`));
+    // kinds of movement
+    const t=el('table','rc-it rc-ty'), hd=t.createTHead().insertRow(); ['סוג התנועה','כמה','סכום'].forEach(h=>{ const c=el('th',null,h); c.scope='col'; hd.appendChild(c); });
+    const tb=t.createTBody(); A.types.forEach(g=>{ const tr=tb.insertRow(); const a=tr.insertCell(); a.textContent=g.label; if(!g.sure){ a.appendChild(el('small','gs',' ניחוש')); }
+      const b=tr.insertCell(); b.textContent=g.n; const c=tr.insertCell(); c.className='n'; c.textContent=fmt(g.sum); });
+    d.appendChild(el('h4',null,'סוגי התנועות')); d.appendChild(t);
+    if(A.types.some(g=>!g.sure)) d.appendChild(el('p','rc-an-n','"ניחוש": לפי קוד קצר של המסמך (למשל חש, חז, קב) או לפי כיוון הסכום. זו אינדיקציה, לא קביעה.'));
+    // open invoices and their age (payments and credits close the oldest first)
+    d.appendChild(el('h4',null,'חשבוניות פתוחות לפי גיל'));
+    if(A.open.length){ const k=el('div','rc-age'); A.buckets.forEach(bk=>{ const x=el('div','rc-ag'+(bk.label.includes('מעל')&&bk.n?' bad':'')); x.appendChild(el('span',null,bk.label)); x.appendChild(el('b',null,bk.n?fmt(bk.sum):'0')); x.appendChild(el('small',null,bk.n+' מסמכים')); k.appendChild(x); }); d.appendChild(k);
+      const od=el('details','rc-d'); od.appendChild(el('summary',null,'הרשימה ('+A.open.length+')')); od.appendChild(itemsTable(A.open)); d.appendChild(od); }
+    else d.appendChild(el('p','rc-an-p',A.adv>=0.01?`אין חשבוניות פתוחות. שולמו ${fmt(A.adv)} יותר מהחשבוניות.`:'אין חשבוניות פתוחות.'));
+    const pay=[]; if(A.payDays!=null) pay.push(A.payDays<=0?'החשבוניות משולמות בממוצע באותו יום או מראש':`בממוצע ${A.payDays} יום מהחשבונית ועד התשלום`); if(A.lastPay) pay.push('תשלום אחרון: '+R.dstr(A.lastPay));
+    if(pay.length) d.appendChild(el('p','rc-an-p',pay.join(' · ')));
+    // what to check
+    if(A.notes.length){ d.appendChild(el('h4',null,'מה כדאי לבדוק')); const ul=el('ul','rc-chk rc-notes');
+      A.notes.forEach(n=>{ const li=el('li',n.lvl,n.text); if(n.rows.length){ const nd=el('details','rc-d'); nd.appendChild(el('summary',null,'השורות')); nd.appendChild(itemsTable(n.rows)); li.appendChild(nd); } ul.appendChild(li); }); d.appendChild(ul); }
+    return d;
+  }
 
   const TXT={
     mFlip:['אותה תנועה רשומה הפוך (זיכוי במקום חשבונית או להפך)','לבדוק את המסמך המקורי: אם זו חשבונית, הצד שרשם זיכוי צריך לתקן, ולהפך.'],
@@ -145,9 +171,10 @@
   }
   /* a document number with its last 4 digits marked: that's what is compared between the two ledgers */
   function noCell(c,no){ no=String(no||''); const m=no.match(/^(.*?)(\d{1,4})(\D*)$/); if(!m||!/\d{4}/.test(no.replace(/\D/g,''))){ c.textContent=no; return; } if(m[1]) c.appendChild(document.createTextNode(m[1])); c.appendChild(el('b','l4',m[2])); if(m[3]) c.appendChild(document.createTextNode(m[3])); }
+  const typeTxt=r=>{ const t=R.typeOf(r); return t.label+(t.sure?'':' ?'); };
   function itemsTable(items){
-    const t=el('table','rc-it'), hd=t.createTHead().insertRow(); ['תאריך','ערך','מס׳','פרטים','סכום'].forEach(h=>{ const c=el('th',null,h); c.scope='col'; hd.appendChild(c); });
-    const tb=t.createTBody(); items.forEach(r=>{ const tr=tb.insertRow(); if(r.unsure) tr.className='uns'; [R.dstr(r.date),r.vdate&&r.vdate!==r.date?R.dstr(r.vdate):'',r.no||'',(r.desc||r.text||'')+(r.dup?' · רישום כפול?':'')+(r.unsure?' · לא קריא לגמרי':''),fmt(r.delta)].forEach((v,i)=>{ const c=tr.insertCell(); if(i===2) noCell(c,v); else c.textContent=v; if(i===4) c.className='n'; }); });
+    const t=el('table','rc-it'), hd=t.createTHead().insertRow(); ['תאריך','ערך','מס׳','פרטים','סוג','סכום'].forEach(h=>{ const c=el('th',null,h); c.scope='col'; hd.appendChild(c); });
+    const tb=t.createTBody(); items.forEach(r=>{ const tr=tb.insertRow(); if(r.unsure) tr.className='uns'; [R.dstr(r.date),r.vdate&&r.vdate!==r.date?R.dstr(r.vdate):'',r.no||'',(r.desc||r.text||'')+(r.dup?' · רישום כפול?':'')+(r.unsure?' · לא קריא לגמרי':''),typeTxt(r),fmt(r.left!=null?(r.delta<0?-r.left:r.left):r.delta)].forEach((v,i)=>{ const c=tr.insertCell(); if(i===2) noCell(c,v); else c.textContent=v; if(i===5) c.className='n'; if(i===4) c.className='ty'; }); });
     return t;
   }
   function pairTable(items){
@@ -162,6 +189,7 @@
     const h=el('div','rc-h'); h.appendChild(el('h3',null,'טבלת ההתאמה ליום '+R.dstr(x.end)));
     const ok=el('span','rc-ok '+(Math.abs(x.check)<0.01?'ok':'bad'),Math.abs(x.check)<0.01?'ההתאמה סגורה':'יש הפרש של '+fmt(x.check)); h.appendChild(ok); card.appendChild(h);
     card.appendChild(el('p','sub',`${x.pairs+x.multi.length} תנועות הותאמו אוטומטית${x.multi.length?` (${x.multi.length} מהן כמה מול אחד)`:''}. הסכומים בכיוון של הכרטסת שלנו.`));
+    const nz=x.zeros.a.length+x.zeros.b.length; if(nz) card.appendChild(el('p','sub',`${nz} שורות של 0 ₪ (${x.zeros.a.length} אצלנו, ${x.zeros.b.length} אצלם) לא נכנסו להתאמה: הן לא משנות את היתרה.`));
     card.appendChild(keyPanel(x));
     const tbl=el('table','rc-tb'), tb=tbl.createTBody();
     const row=(label,sub,v,cls)=>{ const tr=tb.insertRow(); if(cls) tr.className=cls; const a=tr.insertCell(); a.appendChild(el('span',null,label)); if(sub) a.appendChild(el('small',null,sub)); const b=tr.insertCell(); b.className='n'; b.textContent=fmt(v); return tr; };
@@ -238,7 +266,7 @@
     let det='';
     x.lines.forEach(l=>{ det+='<h2>'+esc(TXT[l.k][0])+'</h2><p class="do">'+esc(TXT[l.k][1])+'</p><table>';
       if(l.pairs){ det+=th(['תאריך','מס׳','אצלנו','אצלם','הפרש','מה נראה']); l.items.forEach(m=>{ det+=tr([R.dstr(m.a.date),m.a.no||m.b.no||'',m.a.delta,m.b.delta,m.diff,m.why]); }); }
-      else { det+=th(['תאריך','ערך','מס׳','פרטים','סכום']); l.items.forEach(r=>{ det+=tr([R.dstr(r.date),r.vdate&&r.vdate!==r.date?R.dstr(r.vdate):'',r.no||'',(r.desc||r.text||'')+(r.dup?' · רישום כפול?':''),r.delta]); }); }
+      else { det+=th(['תאריך','ערך','מס׳','פרטים','סוג','סכום']); l.items.forEach(r=>{ det+=tr([R.dstr(r.date),r.vdate&&r.vdate!==r.date?R.dstr(r.vdate):'',r.no||'',(r.desc||r.text||'')+(r.dup?' · רישום כפול?':''),typeTxt(r),r.delta]); }); }
       det+='</table>'; });
     const ok=Math.abs(x.check)<0.01;
     const html='<!doctype html><html lang="he" dir="rtl"><head><meta charset="utf-8"><title>התאמה '+esc(R.dstr(x.end))+'</title><style>'+
@@ -262,7 +290,7 @@
     if(Math.abs(x.openDiff)>=0.01) a.push(['הפרש ביתרות הפתיחה',n(x.openDiff)]);
     a.push(['יתרה בכרטסת שלהם',n(x.balB)],['בדיקה (צריך להיות 0)',n(x.check)],[]);
     a.push(['חשבוניות מס חסרות אצלנו',n(mm.invSum),'מע"מ',n(mm.invVat),mm.inv.length+' מסמכים'],['חשבוניות זיכוי חסרות אצלנו',n(mm.creditSum),'מע"מ',n(mm.creditVat),mm.credit.length+' מסמכים'],[]);
-    x.lines.forEach(l=>{ if(l.pairs){ a.push([TXT[l.k][0]],['תאריך','מס׳','אצלנו','אצלם','הפרש','מה נראה']); l.items.forEach(m=>a.push([R.dstr(m.a.date),m.a.no||m.b.no||'',n(m.a.delta),n(m.b.delta),n(m.diff),m.why])); a.push([]); return; } a.push([TXT[l.k][0]],['תאריך','תאריך ערך','מס׳','פרטים','סכום']); l.items.forEach(r=>a.push([R.dstr(r.date),r.vdate&&r.vdate!==r.date?R.dstr(r.vdate):'',r.no||'',(r.desc||r.text||'')+(r.dup?' · רישום כפול?':''),n(r.delta)])); a.push([]); });
+    x.lines.forEach(l=>{ if(l.pairs){ a.push([TXT[l.k][0]],['תאריך','מס׳','אצלנו','אצלם','הפרש','מה נראה']); l.items.forEach(m=>a.push([R.dstr(m.a.date),m.a.no||m.b.no||'',n(m.a.delta),n(m.b.delta),n(m.diff),m.why])); a.push([]); return; } a.push([TXT[l.k][0]],['תאריך','תאריך ערך','מס׳','פרטים','סכום','סוג']); l.items.forEach(r=>a.push([R.dstr(r.date),r.vdate&&r.vdate!==r.date?R.dstr(r.vdate):'',r.no||'',(r.desc||r.text||'')+(r.dup?' · רישום כפול?':''),n(r.delta),typeTxt(r)])); a.push([]); });
     /* numbers as numbers with thousands separators, so the file can be summed and filtered */
     const money=ws=>{ Object.keys(ws).forEach(k=>{ if(k[0]!=='!'&&ws[k].t==='n') ws[k].z='#,##0.00;(#,##0.00)'; }); return ws; };
     const ws=money(X.utils.aoa_to_sheet(a)); ws['!cols']=[{wch:44},{wch:14},{wch:14},{wch:34},{wch:14},{wch:40}]; ws['!views']=[{RTL:true}];
@@ -281,5 +309,5 @@
     drop.addEventListener('dragleave',()=>drop.classList.remove('over'));
     drop.addEventListener('drop',e=>{ e.preventDefault(); drop.classList.remove('over'); const fs=[...e.dataTransfer.files]; if(fs.length) load(side,fs); });
   });
-  $('rcEnd').addEventListener('change',()=>{ endTouched=true; run(); });
+  $('rcEnd').addEventListener('change',()=>{ endTouched=true; ['a','b'].forEach(k=>{ if(S[k]&&S[k].L) drawSide(k); }); run(); });
 })();
