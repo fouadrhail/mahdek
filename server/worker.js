@@ -22,18 +22,22 @@ const CHECK_PROMPT = `זה מסמך הנהלת חשבונות ישראלי (חש
 החזר JSON בלבד, בלי שום טקסט נוסף:
 {"supplier":"","id":"","type":"","number":"","number4":"","date":"","before_vat":null,"vat":null,"vat_rate":null,"zero_rated":null,"total":null,"allocation":"","recipient":"","recipient_id":"","currency":"ILS","confidence":"","note":""}`;
 
-const LEDGER_PROMPT = `זו כרטסת הנהלת חשבונות (כרטסת לקוח או ספק) מתוכנה ישראלית כמו חשבשבת או פריוריטי. קרא את כל העמודים ואת כל השורות, לפי הסדר, בלי לדלג.
+const LEDGER_PROMPT = `זה עמוד או צילום של כרטסת הנהלת חשבונות (כרטסת לקוח או ספק), מודפס מתוכנה ישראלית (חשבשבת, פריוריטי, ריווחית וכו') או מצולם בטלפון: אולי עקום, מוצל, מקופל או חתוך בשוליים. קרא את כל השורות לפי הסדר מלמעלה למטה, בלי לדלג ובלי לחזור על שורה.
 לכל שורת תנועה החזר:
 - date: תאריך התנועה (תאריך אסמכתא / תאריך למאזן) בפורמט DD/MM/YYYY.
 - value_date: תאריך ערך / פירעון אם מופיע (למשל בשיק דחוי), אחרת ריק.
-- number: מספר המסמך החשוב: מספר חשבונית, מספר שיק או אסמכתא, כפי שמודפס.
-- details: הפרטים / התיאור בעברית כפי שמודפסים (למשל "חשבונית מס", "שיק", "העברה", "זיכוי").
+- number: מספר המסמך: מספר חשבונית, חשבונית זיכוי, שיק או אסמכתא, ספרה אחר ספרה כפי שמודפס. 4 הספרות האחרונות הכי חשובות: אם רק חלק מהמספר קריא, החזר את מה שקריא בסוף המספר.
+- doc_type: סוג המסמך לפי הפרטים, הקוד או סוג התנועה: "חשבונית מס", "חשבונית מס קבלה", "חשבונית זיכוי", "קבלה", "שיק", "העברה", "ביטול", "יתרה", "אחר", או ריק אם אי אפשר לדעת.
+- details: הפרטים / התיאור כפי שמודפסים.
 - debit: הסכום בעמודת חובה כמספר, או null. credit: הסכום בעמודת זכות כמספר, או null. אם יש עמודה אחת עם סימן, שים בחובה או בזכות לפי הסימן.
-- balance: היתרה המצטברת בשורה כמספר עם סימן (סוגריים או מינוס = שלילי), או null.
-opening: יתרת הפתיחה כמספר עם סימן, או null.
-אל תכלול שורות סיכום (סה"כ) ושורות כותרת. אל תנחש סכומים: אם לא קריא, null.
+- balance: היתרה המצטברת בשורה כמספר עם סימן (סוגריים, מינוס או ז' = שלילי), או null.
+- unsure: true אם הסכום, התאריך או המספר לא קריאים לגמרי, אחרת false.
+opening: יתרת הפתיחה, או היתרה המועברת מעמוד קודם שמופיעה בראש העמוד, כמספר עם סימן, או null.
+closing: יתרת הסגירה או היתרה להעברה שמופיעה בסוף העמוד (לא סה"כ חובה או סה"כ זכות), או null.
+בדיקה: אם יש עמודת יתרה, כל יתרה = היתרה הקודמת + חובה - זכות (או ההפך, לפי הכרטסת). כשזה לא מסתדר, קרא שוב את הספרות של השורה. אם עדיין לא מסתדר, החזר מה שמודפס וסמן unsure.
+אל תכלול שורות סיכום (סה"כ) ושורות כותרת. אל תנחש סכומים: אם לא קריא, null ו-unsure.
 החזר JSON בלבד, בלי שום טקסט נוסף:
-{"opening":null,"rows":[{"date":"","value_date":"","number":"","details":"","debit":null,"credit":null,"balance":null}]}`;
+{"opening":null,"closing":null,"rows":[{"date":"","value_date":"","number":"","doc_type":"","details":"","debit":null,"credit":null,"balance":null,"unsure":false}]}`;
 
 const ROLES = {
   mail: 'מאיה, אחראית קליטת המיילים: קוראת וממיינת את המיילים, שומרת קבצים, מכירה את הלקוחות.',
@@ -129,16 +133,18 @@ export default {
     }
     const mime = req.headers.get('X-Mime') || '';
     if (!['image/jpeg', 'image/png', 'image/webp', 'application/pdf'].includes(mime)) return json({ error: 'type' }, 415, h);
+    // base64: a page photo is up to ~2MB; a whole PDF up to 24MB (the Claude API takes 32MB per request)
+    const MAX = mime === 'application/pdf' ? 24000000 : 7000000;
     const len = Number(req.headers.get('Content-Length') || 0);
-    if (len > 7000000) return json({ error: 'too_big' }, 413, h);
+    if (len > MAX) return json({ error: 'too_big' }, 413, h);
     const b64 = await req.text();
-    if (!b64 || b64.length > 7000000 || b64.indexOf('"') !== -1 || b64.indexOf('\\') !== -1) return json({ error: 'bad_data' }, 400, h);
+    if (!b64 || b64.length > MAX || b64.indexOf('"') !== -1 || b64.indexOf('\\') !== -1) return json({ error: 'bad_data' }, 400, h);
 
     const block = mime === 'application/pdf'
       ? `{"type":"document","source":{"type":"base64","media_type":"application/pdf","data":"${b64}"}}`
       : `{"type":"image","source":{"type":"base64","media_type":"${mime}","data":"${b64}"}}`;
     const ledger = url.pathname === '/ledger';
-    const body = `{"model":${JSON.stringify(env.MODEL)},"max_tokens":${ledger ? 16000 : 900},"messages":[{"role":"user","content":[${block},{"type":"text","text":${JSON.stringify(ledger ? LEDGER_PROMPT : CHECK_PROMPT)}}]}]}`;
+    const body = `{"model":${JSON.stringify(env.MODEL)},"max_tokens":${ledger ? 32000 : 900},"messages":[{"role":"user","content":[${block},{"type":"text","text":${JSON.stringify(ledger ? LEDGER_PROMPT : CHECK_PROMPT)}}]}]}`;
 
     const r = await fetch('https://api.anthropic.com/v1/messages', {
       method: 'POST',
@@ -150,6 +156,7 @@ export default {
       return json({ error: 'claude', status: r.status, detail }, 502, h);
     }
     const j = await r.json();
+    if (j.stop_reason === 'max_tokens') return json({ error: 'long' }, 502, h);
     const text = (j.content || []).map(c => c.text || '').join('');
     let result = null;
     try { const m = text.match(/\{[\s\S]*\}/); result = m ? JSON.parse(m[0]) : null; } catch (_) { result = null; }

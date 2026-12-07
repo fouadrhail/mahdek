@@ -17,7 +17,7 @@ var MhRec=(function(){
     pay:/(^|\s)קב['׳]?(\s|$)|שיק|ש"ק|צ'ק|צ׳ק|(^|\s)צק|(^|\s)שק(\s|$)|העב|הפקדה|קבלה|(^|\s)RC\d|פריסת|בנק|קופה|מזומן|אשראי|תשלום|ויזה|ישראכרט|החזרת/i,
     inv:/חשבונית|(^|\s)חש['׳]?(\s|$)|(^|\s)חל(\s|$)|(^|\s)חן(\s|$|-)|(^|\s)IN\d|הכנסות|קניות|מכירות|חש"מ/i
   };
-  function kind(text){ if(KW.adj.test(text)) return 'adj'; if(KW.credit.test(text)) return 'credit'; if(KW.pay.test(text)) return 'pay'; if(KW.inv.test(text)) return 'inv'; return ''; }
+  function kind(text){ if(KW.adj.test(text)) return 'adj'; if(/חשבונית מס[ -]?קבלה|חשבונית[ -]קבלה|חמ"ק|חמ״ק/.test(text)&&!KW.credit.test(text)) return 'inv'; if(KW.credit.test(text)) return 'credit'; if(KW.pay.test(text)) return 'pay'; if(KW.inv.test(text)) return 'inv'; return ''; }
   function label(words){ // words in reading order -> {no, desc}
     const heb=w=>/[א-ת]/.test(w)&&!/^ש"ח$|^ש״ח$/.test(w);
     const i=words.findIndex(heb); let no='';
@@ -83,10 +83,10 @@ var MhRec=(function(){
         chainN++; if(eq(Math.abs(delta),tryBal[i].amt)||(tryBal[i].all&&tryBal[i].all.some(a=>eq(Math.abs(delta),a)))) chain++; }
       else if(cols.xDebit!=null&&cols.xCredit!=null){ const a=r.mons.find(m=>Math.abs(m.x-cols.xDebit)<Math.abs(m.x-cols.xCredit)); const c=r.mons.find(m=>Math.abs(m.x-cols.xCredit)<=Math.abs(m.x-cols.xDebit)); delta=r2((a?a.v:0)-(c?c.v:0)); chainN++; chain++; }
       else { const m=r.mons[r.mons.length-1]; delta=m?m.v:0; chainN++; }
-      run=r2(run+delta); const k=kind(r.text+' '+r.refs.join(' ')); rows.push({date:r.date,vdate:r.vdate,delta,bal:bal!=null?bal:run,text:r.text,no:k==='pay'&&r.lab.cheq?r.lab.cheq:r.lab.no,desc:r.lab.desc,refs:r.refs,kind:k});
+      run=r2(run+delta); const k=kind(r.text+' '+r.refs.join(' ')); rows.push({date:r.date,vdate:r.vdate,delta,bal:bal!=null?bal:run,bst:bal!=null,text:r.text,no:k==='pay'&&r.lab.cheq?r.lab.cheq:r.lab.no,desc:r.lab.desc,refs:r.refs,kind:k});
     });
-    if(opening==null) opening=0;
-    return {opening, rows, quality: chainN?chain/chainN:0, mode:balMode?'balance':'columns'};
+    const openKnown=opening!=null; if(opening==null) opening=0;
+    return audit({opening, openKnown, rows, quality: chainN?chain/chainN:0, mode:balMode?'balance':'columns'});
   }
 
   /* ---- Excel / CSV: array of arrays ---- */
@@ -110,8 +110,14 @@ var MhRec=(function(){
       const deb=cDeb>=0?num(r[cDeb]):null, cre=cCre>=0?num(r[cCre]):null, amt=cAmt>=0?num(r[cAmt]):null, bal=cBal>=0?num(r[cBal]):null;
       const text=[cDesc>=0?norm(r[cDesc]):'',...r.map(norm).filter((c,j)=>j!==cDesc&&!refCols.includes(j)&&/[א-תa-z]/i.test(c))].join(' ').trim();
       const rv=refCols.map(j=>norm(r[j])).filter(Boolean);
-      raw.push({date:d,vdate:cV>=0?dt(r[cV]):null,deb,cre,amt,bal,text,no:rv.find(v=>/\d{3,}/.test(v))||rv[0]||'',desc:cDesc>=0?norm(r[cDesc]):text,refs:refsOf(rv)});
+      raw.push({src:i,date:d,vdate:cV>=0?dt(r[cV]):null,deb,cre,amt,bal,text,no:rv.find(v=>/\d{3,}/.test(v))||rv[0]||'',desc:cDesc>=0?norm(r[cDesc]):text,refs:refsOf(rv)});
     }
+    let balFlip=false;
+    /* some programs print the balance the other way round (credit positive): find out from how the balance moves */
+    { let same=0, flip=0, pb=opening;
+      raw.forEach(x=>{ if(x.bal==null) return; if(pb!=null&&(x.deb!=null||x.cre!=null)){ const d=r2((x.deb||0)-(x.cre||0)), m=r2(x.bal-pb); if(Math.abs(d)>=0.01){ if(eq(m,d)) same++; else if(eq(m,-d)) flip++; } } pb=x.bal; });
+      if(flip>same&&flip>=1){ balFlip=true; raw.forEach(x=>{ if(x.bal!=null) x.bal=-x.bal; }); if(opening!=null) opening=-opening; } }
+    const openKnown=opening!=null||raw.some(x=>x.bal!=null);
     const rows=[]; let prev=opening, run=opening||0;
     raw.forEach(x=>{
       let delta;
@@ -120,29 +126,75 @@ var MhRec=(function(){
       else delta=x.amt||0;
       if(x.bal!=null&&prev==null&&opening==null){ opening=r2(x.bal-delta); run=opening; }
       run=r2(run+delta); prev=x.bal!=null?x.bal:run;
-      rows.push({date:x.date,vdate:x.vdate,delta,bal:x.bal!=null?x.bal:run,text:x.text,no:x.no,desc:x.desc,refs:x.refs,kind:kind(x.text+' '+x.refs.join(' '))});
+      rows.push({src:x.src,date:x.date,vdate:x.vdate,delta,bal:x.bal!=null?x.bal:run,bst:x.bal!=null,text:x.text,no:x.no,desc:x.desc,refs:x.refs,kind:kind(x.text+' '+x.refs.join(' '))});
     });
-    return {opening:opening||0, rows, quality:1, mode:'sheet'};
+    return audit({opening:opening||0, openKnown:openKnown&&opening!=null, rows, quality:1, mode:'sheet', balFlip});
   }
 
-  /* ---- Claude's reading: {opening, rows:[{date,value_date,number,details,debit,credit,balance}]} ---- */
+  /* ---- checks on one ledger: does every printed balance follow from the one before it? ---- */
+  function audit(L){
+    const breaks=[]; let b=L.opening, known=L.openKnown!==false;
+    L.rows.forEach((r,i)=>{ const exp=r2(b+r.delta); if(r.bst&&known&&!eq(exp,r.bal)) breaks.push({i,row:r,exp,diff:r2(r.bal-exp)}); b=r.bst?r.bal:exp; if(r.bst) known=true; });
+    /* a closing balance printed at the bottom (Claude's reading) must follow too */
+    if(L.closePrinted!=null&&known&&!eq(L.closePrinted,b)) breaks.push({i:L.rows.length,row:null,exp:b,diff:r2(L.closePrinted-b),close:true});
+    L.breaks=breaks;
+    L.closeCalc=r2(L.rows.reduce((t,r)=>t+r.delta,L.opening));
+    const last=L.rows.slice().reverse().find(r=>r.bst);
+    L.closeStated=L.closePrinted!=null?L.closePrinted:last?last.bal:null;
+    return L;
+  }
+
+  /* ---- several files or photos of one ledger, in reading order -> one ledger ---- */
+  function merge(parts){
+    parts=parts.filter(P=>P&&P.rows);
+    if(!parts.length) return null; if(parts.length===1){ parts[0].rows.forEach(r=>{ r.page=1; }); return parts[0]; }
+    const same=(x,y)=>x.date===y.date&&eq(x.delta,y.delta)&&(x.no||'')===(y.no||'')&&(!x.bst||!y.bst||eq(x.bal,y.bal));
+    const rows=[], overlaps=[];
+    parts.forEach((P,k)=>{ let rs=P.rows;
+      if(k>0){ let t=0; for(let n=Math.min(rows.length,rs.length);n>0;n--){ const a=rows.slice(-n); if(a.every((x,i)=>same(x,rs[i]))){ t=n; break; } } if(t){ overlaps.push({page:k+1,n:t}); rs=rs.slice(t); } }
+      rs.forEach((r,i)=>rows.push({...r,page:k+1,first:i===0&&k>0})); });
+    const P0=parts[0];
+    const L={opening:P0.opening,openKnown:P0.openKnown,rows,quality:Math.min(...parts.map(P=>P.quality==null?1:P.quality)),mode:P0.mode,pages:parts.length,overlaps,closePrinted:parts[parts.length-1].closePrinted};
+    return audit(L);
+  }
+
+  /* ---- Claude's reading: {opening, closing, rows:[{date,value_date,number,doc_type,details,debit,credit,balance,unsure}]} ---- */
   function fromJson(j){
     if(!j||!Array.isArray(j.rows)) return null;
     const aoa=[['תאריך','תאריך ערך','אסמכתא','פרטים','חובה','זכות','יתרה']];
-    if(j.opening!=null) aoa.push(['','','','יתרת פתיחה','','',j.opening]);
-    j.rows.forEach(r=>aoa.push([r.date||'',r.value_date||'',r.number||'',r.details||'',r.debit==null?'':r.debit,r.credit==null?'':r.credit,r.balance==null?'':r.balance]));
-    const L=fromSheet(aoa); if(L) L.mode='claude'; return L;
+    const num=v=>v==null||v===''?'':typeof v==='number'?v:String(v);
+    if(j.opening!=null&&j.opening!=='') aoa.push(['','','','יתרת פתיחה','','',num(j.opening)]);
+    const at={};
+    j.rows.forEach((r,k)=>{ at[aoa.length]=k; const t=[r.doc_type,r.details].filter(Boolean).join(' ').trim();
+      aoa.push([r.date||'',r.value_date||'',r.number==null?'':String(r.number),t||'',num(r.debit),num(r.credit),num(r.balance)]); });
+    const L=fromSheet(aoa); if(!L) return null; L.mode='claude';
+    L.rows.forEach(r=>{ const x=j.rows[at[r.src]]; if(x&&x.unsure) r.unsure=true; });
+    const c=j.closing; if(c!=null&&c!==''&&isFinite(+c)){ L.closePrinted=L.balFlip?-(+c):+c; audit(L); }
+    return L;
   }
 
   /* ---- reconciliation ---- */
-  function refMatch(a,b){ for(const x of a.refs) for(const y of b.refs){ const s=x.length<=y.length?x:y, l=x.length<=y.length?y:x; if(s.length>=3&&l.endsWith(s)) return true; } return false; }
+  /* document numbers: two numbers of 4 digits or more are the same document when their last 4 digits are the same
+     (one program prints 00012345, the other 2345 or 912345); a 3-digit number must be the end of the other */
+  const last4=x=>x.length>4?x.slice(-4):x;
+  function refMatch(a,b){ for(const x of a.refs) for(const y of b.refs){ if(x.length>=4&&y.length>=4){ if(last4(x)===last4(y)) return true; continue; } const s=x.length<=y.length?x:y, l=x.length<=y.length?y:x; if(s.length>=3&&l.endsWith(s)) return true; } return false; }
+  const VAT=d=>d>=20250101?18:17;
+  const vatIn=r=>r2(Math.abs(r.delta)*VAT(r.date)/(100+VAT(r.date)));
   function fill(L){ // unknown kinds take the kind most common for their sign
     const by={}; L.rows.forEach(r=>{ if(r.kind&&r.kind!=='credit'&&r.kind!=='adj'){ const k=(r.delta>0?'+':'-')+r.kind; by[k]=(by[k]||0)+1; } });
     const invSign=(by['+inv']||0)+(by['-pay']||0)>=(by['-inv']||0)+(by['+pay']||0)?1:-1;
     L.invSign=invSign;
-    L.rows.forEach(r=>{ if(!r.kind) r.kind=(Math.sign(r.delta)===invSign)?'inv':'pay'; });
+    L.rows.forEach(r=>{ if(!r.kind){ r.kind=(Math.sign(r.delta)===invSign)?'inv':'pay'; r.guess=true; } });
   }
   function balAt(L,end){ let b=L.opening; L.rows.forEach(r=>{ if(r.date<=end) b=r2(b+r.delta); }); return b; }
+  /* the same document twice in one ledger: same amount and the same number (last 4 digits), or with no number the same amount, kind and day */
+  function dupGroups(rows){
+    const m=new Map();
+    rows.forEach(r=>{ if(r.kind==='adj'||Math.abs(r.delta)<0.01) return; const refs=r.refs.filter(x=>x.length>=3).map(last4);
+      const k=refs.length?r.delta.toFixed(2)+'|'+refs.sort().join(','):r.delta.toFixed(2)+'|'+r.kind+'|'+r.date;
+      if(!m.has(k)) m.set(k,[]); m.get(k).push(r); });
+    return [...m.values()].filter(g=>g.length>1);
+  }
   function reconcile(A,B,end){
     fill(A); fill(B);
     const As=A.rows.filter(r=>r.date<=end), Bs0=B.rows.filter(r=>r.date<=end);
@@ -153,11 +205,27 @@ var MhRec=(function(){
     const usedA=new Set(), usedB=new Set(), pairs=[];
     const pass=(test)=>{ const c=[]; As.forEach((a,i)=>{ if(usedA.has(i)) return; Bs.forEach((b,j)=>{ if(usedB.has(j)||!eq(a.delta,b.delta)) return; const t=test(a,b); if(t!==false) c.push([t,i,j]); }); });
       c.sort((x,y)=>x[0]-y[0]).forEach(([t,i,j])=>{ if(usedA.has(i)||usedB.has(j)) return; usedA.add(i); usedB.add(j); pairs.push([As[i],Bs[j]]); }); };
-    const gap=(a,b)=>Math.abs(days(a.date)-days(b.kind==='pay'&&b.vdate?b.vdate:b.date));
-    pass((a,b)=>refMatch(a,b)?gap(a,b):false);
-    const late=b=>b.kind==='pay'&&b.vdate&&b.vdate>end;
-    pass((a,b)=>!late(b)&&gap(a,b)<=35?gap(a,b):false);
-    pass((a,b)=>!late(b)&&a.kind===b.kind&&(a.kind!=='pay'||gap(a,b)<=70)?gap(a,b):false);
+    // a payment is compared by the day it was made or the day it clears, whichever is closer
+    const gap=(a,b)=>{ const da=[a.date,a.kind==='pay'?a.vdate:null].filter(Boolean), db=[b.date,b.kind==='pay'?b.vdate:null].filter(Boolean); let g=1e9; da.forEach(x=>db.forEach(y=>{ g=Math.min(g,Math.abs(days(x)-days(y))); })); return g; };
+    const late=r=>r.kind==='pay'&&r.vdate&&r.vdate>end;
+    pass((a,b)=>refMatch(a,b)&&gap(a,b)<=400?gap(a,b):false);
+    pass((a,b)=>!late(a)&&!late(b)&&gap(a,b)<=35?gap(a,b):false);
+    pass((a,b)=>!late(a)&&!late(b)&&a.kind===b.kind&&(a.kind!=='pay'||gap(a,b)<=70)?gap(a,b):false);
+    const freeA=()=>As.map((_,i)=>i).filter(i=>!usedA.has(i)), freeB=()=>Bs.map((_,j)=>j).filter(j=>!usedB.has(j));
+    /* one entry on one side = 2 to 4 entries on the other (a payment in two checks, an invoice recorded in parts) */
+    const multi=[];
+    const fam=r=>r.kind==='credit'?'credit':r.kind==='inv'?'inv':r.kind==='pay'?'pay':'x';
+    const subsetFor=(t,pool,X,usedX,tSide)=>{
+      const cand=pool.filter(k=>{ const c=X[k]; if(Math.sign(c.delta)!==Math.sign(t.delta)||Math.abs(c.delta)>=Math.abs(t.delta)-0.005||fam(c)!==fam(t)||fam(t)==='x') return false;
+          if(late(c)!==late(t)) return false; const g=gap(tSide==='a'?t:c,tSide==='a'?c:t), rm=refMatch(t,c); return rm||g<=(fam(t)==='pay'?45:20); })
+        .sort((p,q)=>gap(t,X[p])-gap(t,X[q])).slice(0,18);
+      for(let n=2;n<=4;n++){ const pick=[]; let found=null;
+        const go=(from,left)=>{ if(found) return; if(pick.length===n){ if(Math.abs(left)<0.011) found=pick.slice(); return; }
+          for(let q=from;q<cand.length;q++){ const v=X[cand[q]].delta; if(Math.abs(v)>Math.abs(left)+0.005) continue; pick.push(cand[q]); go(q+1,r2(left-v)); pick.pop(); if(found) return; } };
+        go(0,t.delta); if(found) return found; }
+      return null; };
+    freeA().forEach(i=>{ if(usedA.has(i)) return; const f=subsetFor(As[i],freeB(),Bs,usedB,'a'); if(f){ usedA.add(i); f.forEach(j=>usedB.add(j)); multi.push({a:[As[i]],b:f.map(j=>Bs[j])}); } });
+    freeB().forEach(j=>{ if(usedB.has(j)) return; const f=subsetFor(Bs[j],freeA(),As,usedA,'b'); if(f){ usedB.add(j); f.forEach(i=>usedA.add(i)); multi.push({a:f.map(i=>As[i]),b:[Bs[j]]}); } });
     // entries that look like the same movement but are recorded differently on the two sides
     const mism=[];
     const digs=v=>String(Math.abs(Math.round(v*100))).split('').sort().join('');
@@ -167,7 +235,6 @@ var MhRec=(function(){
       if(Math.abs(r-1.17)<0.004||Math.abs(1/r-1.17)<0.004) return 'הפרש של מע"מ (17%): אצל צד אחד הסכום כולל מע"מ ואצל השני לא';
       if(d<=2) return 'הפרש קטן, אולי עיגול או עמלה'; return 'אותה תנועה בסכום שונה'; };
     const take=(i,j,type,why)=>{ usedA.add(i); usedB.add(j); mism.push({type,a:As[i],b:Bs[j],diff:r2(Bs[j].delta-As[i].delta),why}); };
-    const freeA=()=>As.map((_,i)=>i).filter(i=>!usedA.has(i)), freeB=()=>Bs.map((_,j)=>j).filter(j=>!usedB.has(j));
     // 1) the same amount with the opposite sign: a credit instead of an invoice, or the reverse
     freeA().forEach(i=>{ if(usedA.has(i)) return; const a=As[i]; let best=-1,bg=1e9;
       freeB().forEach(j=>{ const b=Bs[j]; if(Math.abs(a.delta)<0.01||!eq(a.delta,-b.delta)) return;
@@ -176,43 +243,51 @@ var MhRec=(function(){
       if(best>=0){ const b=Bs[best]; take(i,best,'flip', b.kind==='credit'?'אצלם רשום כזיכוי, ואצלנו כחשבונית רגילה':a.kind==='credit'?'אצלנו רשום כזיכוי, ואצלם כחשבונית רגילה':'אותו סכום ברישום הפוך (חובה במקום זכות)'); } });
     // 2) the same document number with a different amount
     freeA().forEach(i=>{ if(usedA.has(i)) return; const a=As[i]; let best=-1,bg=1e9;
-      freeB().forEach(j=>{ const b=Bs[j]; if(!refMatch(a,b)||Math.sign(a.delta)!==Math.sign(b.delta)) return; const g=Math.abs(days(a.date)-days(b.date)); if(g<bg){ bg=g; best=j; } });
+      freeB().forEach(j=>{ const b=Bs[j]; if(!refMatch(a,b)||Math.sign(a.delta)!==Math.sign(b.delta)) return; const g=Math.abs(days(a.date)-days(b.date)); if(g>180) return; if(g<bg){ bg=g; best=j; } });
       if(best>=0) take(i,best,'amt',explain(a,Bs[best])); });
     // 3) same kind, close date, close amount, no shared number: probably the same movement
     { const c=[]; freeA().forEach(i=>freeB().forEach(j=>{ const a=As[i], b=Bs[j]; if(a.kind!==b.kind||Math.sign(a.delta)!==Math.sign(b.delta)) return;
         const g=Math.abs(days(a.date)-days(b.date)); if(g>10) return; const rel=Math.abs(a.delta-b.delta)/Math.max(Math.abs(a.delta),Math.abs(b.delta)); if(rel>0.15) return; c.push([g+rel*100,i,j]); }));
       c.sort((x,y)=>x[0]-y[0]).forEach(([,i,j])=>{ if(usedA.has(i)||usedB.has(j)) return; take(i,j,'amt','אולי אותה תנועה: '+explain(As[i],Bs[j])+' (אין אסמכתא משותפת)'); }); }
-    // a repeated entry on one side
-    const keyOf=r=>r.refs&&r.refs.some(x=>x.length>=3)?r.delta+'|'+r.refs.filter(x=>x.length>=3).join(','):'';
-    const dupMark=(arr,matched)=>{ const m={}; matched.concat(arr).forEach(r=>{ const k=keyOf(r); if(k) m[k]=(m[k]||0)+1; }); return arr.map(r=>{ const k=keyOf(r); return k&&m[k]>1?{...r,dup:true}:r; }); };
-    let onlyA=dupMark(As.filter((_,i)=>!usedA.has(i)),As.filter((_,i)=>usedA.has(i))), onlyB=dupMark(Bs.filter((_,j)=>!usedB.has(j)),Bs.filter((_,j)=>usedB.has(j)));
+    // the same document entered twice in one ledger (matched entries count too: one copy is matched, the other is left over)
+    const dupsA=dupGroups(As), dupsB=dupGroups(Bs);
+    const inDup=new Set(dupsA.concat(dupsB).flat());
+    let onlyA=As.filter((_,i)=>!usedA.has(i)).map(r=>inDup.has(r)?{...r,dup:true}:r), onlyB=Bs.filter((_,j)=>!usedB.has(j)).map(r=>inDup.has(r)?{...r,dup:true}:r);
     const cancel=list=>{ const out=[], gone=new Set(); list.forEach((x,i)=>{ if(gone.has(i)) return; const j=list.findIndex((y,k)=>k>i&&!gone.has(k)&&eq(x.delta,-y.delta)&&refMatch(x,y)); if(j>=0){ gone.add(i); gone.add(j); out.push(x,list[j]); } }); return {out,rest:list.filter((_,i)=>!gone.has(i))}; };
     const cA=cancel(onlyA), cB=cancel(onlyB); onlyA=cA.rest; onlyB=cB.rest;
     const balA=balAt(A,end), balB=r2(s*balAt(B,end)), openA=A.opening, openB=r2(s*B.opening);
     const sum=a=>r2(a.reduce((t,r)=>t+r.delta,0));
     const g={
-      bLate:onlyB.filter(r=>r.kind==='pay'&&r.vdate&&r.vdate>end),
+      bLate:onlyB.filter(late),
       bInv:onlyB.filter(r=>r.kind==='inv'),
       bCredit:onlyB.filter(r=>r.kind==='credit'),
-      bPay:onlyB.filter(r=>r.kind==='pay'&&!(r.vdate&&r.vdate>end)),
+      bPay:onlyB.filter(r=>r.kind==='pay'&&!late(r)),
+      aLate:onlyA.filter(late),
       aInv:onlyA.filter(r=>r.kind==='inv'),
       aCredit:onlyA.filter(r=>r.kind==='credit'),
-      aPay:onlyA.filter(r=>r.kind==='pay'),
+      aPay:onlyA.filter(r=>r.kind==='pay'&&!late(r)),
       bAdj:onlyB.filter(r=>r.kind==='adj'), aAdj:onlyA.filter(r=>r.kind==='adj'),
       xCancel:cA.out.concat(cB.out)
     };
     const pairLines=[{k:'mFlip',items:mism.filter(m=>m.type==='flip')},{k:'mAmt',items:mism.filter(m=>m.type==='amt')}].filter(x=>x.items.length).map(x=>({...x,pairs:true,sum:r2(x.items.reduce((t,m)=>t+m.diff,0))}));
     const lines=[
-      {k:'bLate',items:g.bLate},{k:'bInv',items:g.bInv},{k:'bCredit',items:g.bCredit},{k:'bPay',items:g.bPay},
-      {k:'aInv',items:g.aInv,neg:true},{k:'aCredit',items:g.aCredit,neg:true},{k:'aPay',items:g.aPay,neg:true},
+      {k:'bInv',items:g.bInv},{k:'bCredit',items:g.bCredit},{k:'bPay',items:g.bPay},{k:'bLate',items:g.bLate},
+      {k:'aInv',items:g.aInv,neg:true},{k:'aCredit',items:g.aCredit,neg:true},{k:'aPay',items:g.aPay,neg:true},{k:'aLate',items:g.aLate,neg:true},
       {k:'bAdj',items:g.bAdj},{k:'aAdj',items:g.aAdj,neg:true},{k:'xCancel',items:g.xCancel,zero:true}
     ].map(x=>({...x,sum:x.zero?0:x.neg?r2(-sum(x.items)):sum(x.items)})).filter(x=>x.items.length);
-    lines.unshift(...pairLines);
+    lines.push(...pairLines);
     const openDiff=r2(openB-openA);
     const check=r2(balA+lines.reduce((t,x)=>t+x.sum,0)+openDiff-balB);
     // hint: payments only in our books + their payment reversals usually sit in their opening balance
     const prior=r2(openDiff-sum(g.aPay)+sum(g.bPay.filter(r=>Math.sign(r.delta)===A.invSign))); // their reversals of checks from before the period
-    return {s,end,balA,balB,openA,openB,openDiff,lines,pairs:pairs.length,matched:pairs,mism,onlyA,onlyB,check,prior,invSignA:A.invSign};
+    /* what matters most: documents in their books that are missing in ours, and the VAT on them */
+    const vatSum=a=>r2(a.reduce((t,r)=>t+vatIn(r),0));
+    const missing={inv:g.bInv,credit:g.bCredit,invSum:r2(Math.abs(sum(g.bInv))),creditSum:r2(Math.abs(sum(g.bCredit))),invVat:vatSum(g.bInv),creditVat:vatSum(g.bCredit)};
+    // postdated checks in either ledger (matched or not) that clear after the reconciliation day
+    const postdated={a:As.filter(late),b:Bs.filter(late)};
+    const ledgerChecks=side=>{ const L=side==='a'?A:B; return {breaks:(L.breaks||[]).map(x=>({...x,diff:r2(side==='b'?s*x.diff:x.diff)})),closeStated:L.closeStated==null?null:r2((side==='b'?s:1)*L.closeStated),closeCalc:r2((side==='b'?s:1)*L.closeCalc),overlaps:L.overlaps||[],pages:L.pages||1,unsure:L.rows.filter(r=>r.unsure&&r.date<=end).length}; };
+    return {s,end,balA,balB,openA,openB,openDiff,lines,pairs:pairs.length,matched:pairs,multi,mism,onlyA,onlyB,check,prior,invSignA:A.invSign,
+      missing,dups:{a:dupsA,b:dupsB},postdated,audit:{a:ledgerChecks('a'),b:ledgerChecks('b')}};
   }
 
   /* ---- the reconciliation as plain text, for Claude to explain (labels: {key:[title]}; at most `max` entries per group) ---- */
@@ -221,7 +296,12 @@ var MhRec=(function(){
     const row=r=>[dstr(r.date),r.vdate&&r.vdate!==r.date?'ערך '+dstr(r.vdate):'',r.no?'מס׳ '+r.no:'',(r.desc||r.text||'').slice(0,80),f(r.delta),r.dup?'(אולי רישום כפול)':''].filter(Boolean).join(' | ');
     const out=['התאמת כרטסות ליום '+dstr(x.end)+'. הסכומים בכיוון של הכרטסת שלנו (חיובי = חובה אצלנו).',
       'יתרה אצלנו: '+f(x.balA)+' · יתרה אצלם: '+f(x.balB)+' · פתיחה אצלנו: '+f(x.openA)+' · פתיחה אצלם: '+f(x.openB),
-      'תנועות שהותאמו אוטומטית: '+x.pairs+(Math.abs(x.check)<0.01?' · ההתאמה סגורה':' · נשאר הפרש לא מוסבר של '+f(x.check)),''];
+      'תנועות שהותאמו אוטומטית: '+x.pairs+(Math.abs(x.check)<0.01?' · ההתאמה סגורה':' · נשאר הפרש לא מוסבר של '+f(x.check))];
+    const m=x.missing; if(m&&(m.inv.length||m.credit.length)) out.push('חסרות אצלנו: '+m.inv.length+' חשבוניות ('+f(m.invSum)+', מע"מ '+f(m.invVat)+') ו־'+m.credit.length+' זיכויים ('+f(m.creditSum)+', מע"מ '+f(m.creditVat)+')');
+    (x.multi||[]).forEach(g=>out.push('הותאם כמה מול אחד: אצלנו '+g.a.map(r=>(r.no||dstr(r.date))+' '+f(r.delta)).join(' + ')+' ‖ אצלם '+g.b.map(r=>(r.no||dstr(r.date))+' '+f(r.delta)).join(' + ')));
+    if(x.dups) [['a','אצלנו'],['b','אצלם']].forEach(([k,w])=>x.dups[k].forEach(gr=>out.push('רישום כפול '+w+': '+gr.map(row).join(' ; '))));
+    if(x.audit) [['a','אצלנו'],['b','אצלם']].forEach(([k,w])=>{ const a=x.audit[k]; a.breaks.forEach(b=>out.push('בכרטסת '+w+' היתרה המודפסת לא מתאימה '+(b.close?'בסוף':'בשורה '+row(b.row))+': הפרש '+f(b.diff)+' (אולי שורה חסרה או סכום שנקרא לא נכון)')); });
+    out.push('');
     x.lines.forEach(l=>{ const t=(labels[l.k]||[l.k])[0];
       out.push('## '+t+' ('+l.items.length+' תנועות, סה"כ '+f(l.sum)+')');
       l.items.slice(0,max).forEach(it=>{ if(l.pairs) out.push('- אצלנו: '+row(it.a)+' ‖ אצלם: '+row(it.b)+' ‖ הפרש '+f(it.diff)+' ‖ '+it.why); else out.push('- '+row(it)); });
@@ -230,6 +310,6 @@ var MhRec=(function(){
     if(Math.abs(x.openDiff)>=0.01) out.push('הפרש ביתרות הפתיחה: '+f(x.openDiff)+(x.lines.some(l=>l.k==='aPay')?' · אחרי קיזוז התשלומים שרק אצלנו נשאר '+f(x.prior):''));
     return out.join('\n').trim();
   }
-  return {fromItems,fromSheet,fromJson,reconcile,summaryText,money,date,dstr,r2,balAt};
+  return {fromItems,fromSheet,fromJson,merge,audit,reconcile,summaryText,money,date,dstr,r2,balAt,vatIn,refMatch};
 })();
 window.MhRec=MhRec;

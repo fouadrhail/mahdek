@@ -176,3 +176,126 @@ test('a Hebrew CSV ledger (UTF-8, no BOM) is read with the payroll CSV reader', 
   assert.ok(L, 'the header is found');
   assert.deepEqual(plain(L.rows.map(r => [r.date, r.delta, r.no])), [[20261005, -1180, '1001'], [20261020, 1180, '5001']]);
 });
+
+/* ---- the reconciliation overhaul: last 4 digits, VAT on missing documents, duplicates, several-to-one, postdated checks, balance checks, pages ---- */
+test('refMatch: the last 4 digits of a document number decide', () => {
+  const r = refs => ({ refs });
+  assert.equal(R.refMatch(r(['12345']), r(['2345'])), true);    // 00012345 printed as 2345
+  assert.equal(R.refMatch(r(['912345']), r(['812345'])), true); // a prefix the other program adds
+  assert.equal(R.refMatch(r(['12345']), r(['12346'])), false);
+  assert.equal(R.refMatch(r(['345']), r(['12345'])), true);     // 3 digits: the end of the other
+  assert.equal(R.refMatch(r(['1345']), r(['2345'])), false);
+});
+
+test('kind: a tax invoice-receipt is an invoice (it carries VAT)', () => {
+  const L = R.fromSheet([H, ['01/11/2026', '4321', 'חשבונית מס קבלה', '', '590.00', '']]);
+  assert.equal(L.rows[0].kind, 'inv');
+});
+
+test('reconcile: invoices and credit notes missing on our side, with the VAT in them', () => {
+  const A = R.fromSheet([H, ['05/11/2026', '20011', 'חשבונית', '', '1,180.00', '']]);
+  const B = R.fromSheet([H,
+    ['05/11/2026', '9020011', 'חשבונית מס', '1,180.00', '', ''],  // same document, longer number: last 4 digits
+    ['10/11/2026', '20012', 'חשבונית מס', '2,360.00', '', ''],
+    ['12/11/2026', '20013', 'חשבונית מס', '590.00', '', ''],
+    ['15/11/2026', '30001', 'חשבונית זיכוי', '', '118.00', '']]);
+  const x = R.reconcile(A, B, 20261130);
+  assert.equal(x.pairs, 1);
+  assert.deepEqual(plain(x.missing.inv.map(r => r.no)), ['20012', '20013']);
+  assert.equal(x.missing.invSum, 2950);
+  assert.equal(x.missing.invVat, 450);          // 2,950 × 18/118
+  assert.deepEqual(plain(x.missing.credit.map(r => r.no)), ['30001']);
+  assert.equal(x.missing.creditVat, 18);
+  assert.equal(x.check, 0);
+  assert.equal(R.vatIn({ delta: 117, date: 20241231 }), 17); // 17% before 2025
+});
+
+test('reconcile: a document entered twice is flagged even when one copy is matched', () => {
+  const A = R.fromSheet([H, ['01/11/2026', '5555', 'חשבונית', '', '400.00', ''], ['03/11/2026', '5555', 'חשבונית', '', '400.00', '']]);
+  const B = R.fromSheet([H, ['01/11/2026', '5555', 'חשבונית', '400.00', '', '']]);
+  const x = R.reconcile(A, B, 20261130);
+  assert.equal(x.dups.a.length, 1);
+  assert.equal(x.dups.a[0].length, 2);
+  assert.equal(x.onlyA.length, 1);
+  assert.equal(x.onlyA[0].dup, true);
+  assert.equal(x.dups.b.length, 0);
+});
+
+test('reconcile: one payment on their side = two checks on ours', () => {
+  const A = R.fromSheet([H,
+    ['01/11/2026', '7001', 'חשבונית', '', '3,000.00', ''],
+    ['10/11/2026', '80001', 'שיק', '1,200.00', '', ''],
+    ['10/11/2026', '80002', 'שיק', '1,800.00', '', '']]);
+  const B = R.fromSheet([H,
+    ['01/11/2026', '7001', 'חשבונית', '3,000.00', '', ''],
+    ['12/11/2026', '444', 'קבלה', '', '3,000.00', '']]);
+  const x = R.reconcile(A, B, 20261130);
+  assert.equal(x.multi.length, 1);
+  assert.equal(x.multi[0].a.length, 2);
+  assert.equal(x.onlyA.length + x.onlyB.length, 0);
+  assert.equal(x.check, 0);
+});
+
+test('reconcile: our postdated check that clears after the day is a timing difference too', () => {
+  const A = R.fromSheet(['תאריך,תאריך ערך,אסמכתא,פרטים,חובה,זכות'.split(','),
+    ['05/10/2026', '', '1001', 'חשבונית', '', '500.00'],
+    ['25/10/2026', '15/12/2026', '9001', 'שיק', '500.00', '']]);
+  const B = R.fromSheet([H, ['05/10/2026', '1001', 'חשבונית', '500.00', '', '']]);
+  const x = R.reconcile(A, B, 20261031);
+  const l = x.lines.find(l => l.k === 'aLate');
+  assert.ok(l);
+  assert.equal(l.items[0].no, '9001');
+  assert.equal(x.postdated.a.length, 1);
+  assert.equal(x.check, 0);
+});
+
+test('audit: a printed balance that does not follow is a reading mistake or a missing line', () => {
+  const L = R.fromSheet([H,
+    ['', '', 'יתרת פתיחה', '', '', 100],
+    ['01/11/2026', '1', 'חשבונית', 50, '', 150],
+    ['02/11/2026', '2', 'חשבונית', 30, '', 190],   // should be 180: 10 missing
+    ['03/11/2026', '3', 'חשבונית', 10, '', 200]]);
+  assert.equal(L.breaks.length, 1);
+  assert.equal(L.breaks[0].row.no, '2');
+  assert.equal(L.breaks[0].diff, 10);
+  assert.equal(L.closeStated, 200);
+  assert.equal(L.closeCalc, 190);
+});
+
+test('fromSheet: a balance printed credit-positive is turned to our sign', () => {
+  const L = R.fromSheet([H,
+    ['', '', 'יתרת פתיחה', '', '', 100],              // 100 credit
+    ['01/11/2026', '1', 'חשבונית', '', 50, 150],
+    ['02/11/2026', '2', 'תשלום', 30, '', 120]]);
+  assert.equal(L.opening, -100);
+  assert.equal(L.breaks.length, 0);
+  assert.equal(R.balAt(L, 99991231), -120);
+});
+
+test('merge: photos of one ledger, a repeated line dropped, a missing page found', () => {
+  const p1 = R.fromJson({ opening: 0, rows: [
+    { date: '01/11/2026', number: '1001', details: 'חשבונית', debit: 100, balance: 100 },
+    { date: '02/11/2026', number: '1002', details: 'חשבונית', debit: 200, balance: 300 }] });
+  const p2 = R.fromJson({ opening: 300, closing: 450, rows: [
+    { date: '02/11/2026', number: '1002', details: 'חשבונית', debit: 200, balance: 300 }, // the photo repeats the last line
+    { date: '05/11/2026', number: '1003', details: 'חשבונית', debit: 150, balance: 450 }] });
+  const M = R.merge([p1, p2]);
+  assert.equal(M.rows.length, 3);
+  assert.deepEqual(plain(M.overlaps), [{ page: 2, n: 1 }]);
+  assert.equal(M.breaks.length, 0);
+  assert.equal(M.closeStated, 450);
+  const p3 = R.fromJson({ opening: 900, rows: [{ date: '20/11/2026', number: '1009', details: 'חשבונית', debit: 50, balance: 950 }] });
+  const G = R.merge([p1, p3]);            // a page between them is missing
+  assert.equal(G.breaks.length, 1);
+  assert.equal(G.breaks[0].row.first, true);
+  assert.equal(G.breaks[0].diff, 600);
+});
+
+test('fromJson: document type, unsure lines and the printed closing balance', () => {
+  const L = R.fromJson({ opening: 0, closing: 999, rows: [
+    { date: '01/11/2026', number: '12', doc_type: 'חשבונית זיכוי', details: 'החזר', credit: 10, balance: -10, unsure: true }] });
+  assert.equal(L.rows[0].kind, 'credit');
+  assert.equal(L.rows[0].unsure, true);
+  assert.equal(L.breaks.length, 1);
+  assert.equal(L.breaks[0].close, true);
+});

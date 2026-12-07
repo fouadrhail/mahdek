@@ -339,10 +339,10 @@ if('serviceWorker' in navigator){ window.addEventListener('load',function(){
     <div class="an-cards" id="anCards"></div>
   </section>
   <section class="section rc" id="s-rec" role="tabpanel" aria-labelledby="m-rec" hidden>
-    <div class="an-head"><h2>התאמת כרטסות</h2><p class="hm-hint">מעלים את הכרטסת של הלקוח או הספק אצלנו ואת הכרטסת שלו אצלם, ומהדק מתאים חשבוניות ושיקים, מוצא שיקים דחויים וחשבוניות חסרות, ובונה טבלת התאמה. הקבצים נקראים במחשב שלך, ו־Claude נכנס רק כשקובץ לא נקרא טוב.</p></div>
+    <div class="an-head"><h2>התאמת כרטסות</h2><p class="hm-hint">מעלים את הכרטסת של הלקוח או הספק אצלנו ואת הכרטסת שלו אצלם (קובץ, או צילומים של כמה עמודים ביחד). מהדק מתאים לפי 4 הספרות האחרונות של האסמכתא ולפי הסכום, מראה קודם אילו חשבוניות מס וזיכויים חסרים אצלנו ובכמה מע"מ, ומוצא תשלומים חסרים, כפילויות ושיקים דחויים. קבצים נקראים במחשב שלך; צילומים ו־PDF סרוק נקראים עם Claude, עמוד אחרי עמוד, ומהדק בודק שכל יתרה מודפסת יוצאת מהתנועות.</p></div>
     <div class="rc-two">
-      <div class="rc-side" id="rc-a"><label class="lb-drop rc-drop"><input type="file" id="rc-a-f" accept=".pdf,.xlsx,.xls,.xlsm,.csv,image/*" hidden><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg><span><b>הכרטסת אצלנו</b> <small>PDF, Excel או CSV</small></span></label><div class="rc-st" id="rc-a-st" hidden></div></div>
-      <div class="rc-side" id="rc-b"><label class="lb-drop rc-drop"><input type="file" id="rc-b-f" accept=".pdf,.xlsx,.xls,.xlsm,.csv,image/*" hidden><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg><span><b>הכרטסת אצלם</b> <small>מה שהספק או הלקוח שלח</small></span></label><div class="rc-st" id="rc-b-st" hidden></div></div>
+      <div class="rc-side" id="rc-a"><label class="lb-drop rc-drop"><input type="file" id="rc-a-f" accept=".pdf,.xlsx,.xls,.xlsm,.csv,image/*" multiple hidden><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg><span><b>הכרטסת אצלנו</b> <small>PDF, Excel, CSV או צילומים</small></span></label><div class="rc-st" id="rc-a-st" hidden></div></div>
+      <div class="rc-side" id="rc-b"><label class="lb-drop rc-drop"><input type="file" id="rc-b-f" accept=".pdf,.xlsx,.xls,.xlsm,.csv,image/*" multiple hidden><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg><span><b>הכרטסת אצלם</b> <small>מה שהספק שלח, גם צילומים (כמה עמודים ביחד)</small></span></label><div class="rc-st" id="rc-b-st" hidden></div></div>
     </div>
     <div class="rc-bar" id="rcBar" hidden><label for="rcEnd">התאמה ליום</label><input type="date" id="rcEnd"></div>
     <div id="rcRes" hidden></div>
@@ -503,7 +503,7 @@ if('serviceWorker' in navigator){ window.addEventListener('load',function(){
     <span>יש גרסה חדשה של מהדק.</span>
     <button type="button" onclick="location.reload()">רענון</button>
   </div>
-  <footer class="ver"><svg viewBox="0 0 40 20" width="30" height="15" aria-hidden="true" class="mini-stapler"><path d="M3 16.5h33" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M4 12.5V10a4 4 0 0 1 4-4h22a5 5 0 0 1 5 5v1.5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg><span class="stamp">מהדק · גרסה 10.16 · עודכן 6.12.2026</span></footer>
+  <footer class="ver"><svg viewBox="0 0 40 20" width="30" height="15" aria-hidden="true" class="mini-stapler"><path d="M3 16.5h33" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M4 12.5V10a4 4 0 0 1 4-4h22a5 5 0 0 1 5 5v1.5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg><span class="stamp">מהדק · גרסה 10.17 · עודכן 7.12.2026</span></footer>
 </div>
 
 <script src="js/filetype.js"></script>

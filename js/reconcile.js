@@ -25,70 +25,115 @@
     return null;
   }
   const b64=f=>new Promise((res,rej)=>{ const r=new FileReader(); r.onload=()=>res(String(r.result).split(',')[1]); r.onerror=rej; r.readAsDataURL(f); });
-  const ERR={auth:'השרת לא אישר את המפתח של המחשב הזה.',no_key:'לשרת עוד אין מפתח של Claude.',too_big:'הקובץ גדול מדי בשביל Claude.',type:'Claude קורא רק PDF ותמונות.'};
-  async function claudeLedger(f){
+  const ERR={auth:'השרת לא אישר את המפתח של המחשב הזה.',no_key:'לשרת עוד אין מפתח של Claude.',too_big:'הקובץ גדול מדי בשביל Claude.',type:'Claude קורא רק PDF ותמונות.',long:'בעמוד יש יותר מדי שורות לקריאה אחת. מצלמים חצי עמוד בכל צילום.'};
+  /* a photo is sent as a JPEG of at most 2400 px on the long side: sharp enough for small digits, small enough to send */
+  const canvasJpeg=c=>new Promise((res,rej)=>c.toBlob(b=>b?res(b):rej(new Error('לא הצלחתי להכין את התמונה.')),'image/jpeg',0.86));
+  async function photoJpeg(f){
+    let bmp; try{ bmp=await createImageBitmap(f,{imageOrientation:'from-image'}); }
+    catch(_){ throw new Error('הדפדפן לא פותח את התמונה '+f.name+(/heic|heif/i.test(f.type+f.name)?' (HEIC). בטלפון: הגדרות ← מצלמה ← פורמטים ← "התאמה מרבית", או שולחים כ־JPG.':'.')); }
+    const k=Math.min(1,2400/Math.max(bmp.width,bmp.height)), c=document.createElement('canvas');
+    c.width=Math.round(bmp.width*k); c.height=Math.round(bmp.height*k); c.getContext('2d').drawImage(bmp,0,0,c.width,c.height); bmp.close&&bmp.close();
+    return canvasJpeg(c);
+  }
+  /* a PDF page drawn as an image (for scanned PDFs: each page is read on its own, so a long ledger is not cut off) */
+  async function pdfPages(f){
+    await window.__mhNeed('pdfjs');
+    const pdf=await window.pdfjsLib.getDocument({data:new Uint8Array(await f.arrayBuffer())}).promise, out=[];
+    for(let p=1;p<=pdf.numPages;p++) out.push(async()=>{ const pg=await pdf.getPage(p); const v0=pg.getViewport({scale:1}); const v=pg.getViewport({scale:Math.min(3,2200/Math.max(v0.width,v0.height))});
+      const c=document.createElement('canvas'); c.width=Math.round(v.width); c.height=Math.round(v.height); const g=c.getContext('2d'); g.fillStyle='#fff'; g.fillRect(0,0,c.width,c.height);
+      await pg.render({canvasContext:g,viewport:v}).promise; return canvasJpeg(c); });
+    return out;
+  }
+  async function claudeLedger(blob,mime){
     const url=await serverUrl(); if(!url) throw new Error('השרת של מהדק עוד לא מחובר, אז Claude לא זמין כאן.');
     if(!tok()) throw new Error('חסר המפתח של מהדק במחשב הזה.');
-    const mime=isPdf(f)?'application/pdf':(f.type||'image/jpeg');
-    const r=await fetch(url+'/ledger',{method:'POST',headers:{Authorization:'Bearer '+tok(),'X-Mime':mime,'Content-Type':'text/plain'},body:await b64(f)});
+    const r=await fetch(url+'/ledger',{method:'POST',headers:{Authorization:'Bearer '+tok(),'X-Mime':mime,'Content-Type':'text/plain'},body:await b64(blob)});
     const j=await r.json().catch(()=>({}));
     if(!r.ok||!j.result) throw new Error(ERR[j.error]||(j.error==='claude'?'Claude לא ענה. אולי נגמר הקרדיט בחשבון ה־API.':'Claude לא הצליח לקרוא את הכרטסת.'));
-    const L=R.fromJson(j.result); if(!L||!L.rows.length) throw new Error('Claude לא מצא תנועות בקובץ.'); return L;
+    const L=R.fromJson(j.result); if(!L) throw new Error('Claude לא מצא תנועות.'); return L;
   }
+  /* jobs: functions returning a ledger part; at most 3 at a time to Claude, results kept in order */
+  async function runJobs(jobs,tick){ const out=new Array(jobs.length); let next=0, done=0;
+    const worker=async()=>{ while(next<jobs.length){ const k=next++; out[k]=await jobs[k](); done++; tick(done,jobs.length); } };
+    await Promise.all(Array.from({length:Math.min(3,jobs.length)},worker)); return out; }
 
-  async function load(side,f,forceClaude){
-    S[side]={f,busy:true,msg:forceClaude?'Claude קורא את הכרטסת…':'קורא את הכרטסת…'}; drawSide(side); hideRes();
+  const byName=(a,b)=>a.name.localeCompare(b.name,'he',{numeric:true});
+  async function load(side,files,forceClaude,append){
+    files=files.slice().sort(byName); if(append&&S[side]&&S[side].files) files=S[side].files.concat(files);
+    S[side]={files,busy:true,msg:'קורא את הכרטסת…'}; drawSide(side); hideRes();
+    const say=m=>{ S[side].msg=m; drawSide(side); };
     try{
-      let L=null, how='local', note='';
-      if(!forceClaude){
-        if(isSheet(f)) L=await sheetLedger(f);
-        else if(isPdf(f)) L=R.fromItems(await pdfItems(f));
-        else if(!isImg(f)) throw new Error('סוג קובץ לא נתמך. מעלים PDF, Excel או CSV.');
+      const jobs=[], notes=[]; let how='local', weak=false, claudeN=0;
+      for(const f of files){
+        if(isSheet(f)&&!forceClaude){ jobs.push(async()=>{ const L=await sheetLedger(f); if(!L) throw new Error('ב־'+f.name+' לא מצאתי עמודות תאריך וחובה/זכות.'); return L; }); continue; }
+        if(isImg(f)){ claudeN++; jobs.push(async()=>claudeLedger(await photoJpeg(f),'image/jpeg')); continue; }
+        if(isPdf(f)){
+          let L=null; if(!forceClaude){ try{ L=R.fromItems(await pdfItems(f)); }catch(_){ L=null; } }
+          if(L&&L.rows.length>=2&&L.quality>=0.7&&!forceClaude){ jobs.push(async()=>L); continue; }
+          let pages=[]; try{ pages=await pdfPages(f); }catch(e){ if(L&&L.rows.length){ jobs.push(async()=>L); weak=true; continue; } throw e; }
+          const local=L;
+          pages.forEach(pg=>{ claudeN++; jobs.push(async()=>{ try{ return await claudeLedger(await pg(),'image/jpeg'); }catch(e){ if(local&&local.rows.length&&pages.length===1){ notes.push(e.message); weak=true; return local; } throw e; } }); });
+          continue;
+        }
+        throw new Error('סוג קובץ לא נתמך: '+f.name+'. מעלים PDF, Excel, CSV או צילום.');
       }
-      const weak=!L||L.rows.length<2||L.quality<0.7;
-      if(forceClaude||(weak&&(isPdf(f)||isImg(f)))){
-        try{ S[side].msg='Claude קורא את הכרטסת…'; drawSide(side); L=await claudeLedger(f); how='claude'; }
-        catch(e){ if(!L||!L.rows.length) throw e; note=e.message; }
-      }
-      if(!L||!L.rows.length) throw new Error('לא מצאתי תנועות בקובץ. אם זה Excel, ודאו שיש בו עמודות תאריך וחובה/זכות.');
-      S[side]={f,L,how,note,weak:L.quality<0.7&&how==='local'};
-    }catch(e){ S[side]={f,err:e.message||'לא הצלחתי לקרוא את הקובץ.'}; }
+      if(claudeN){ how='claude'; say(claudeN>1?`Claude קורא ${claudeN} עמודים…`:'Claude קורא את הכרטסת…'); }
+      const parts=await runJobs(jobs,(d,n)=>{ if(claudeN&&n>1) say(`Claude קורא: ${d} מתוך ${n} עמודים`); });
+      const L=R.merge(parts);
+      if(!L||!L.rows.length) throw new Error('לא מצאתי תנועות. אם זה Excel, ודאו שיש בו עמודות תאריך וחובה/זכות.');
+      if(how==='claude'&&parts.some(P=>P.mode!=='claude')) how='mixed';
+      S[side]={files,L,how,note:notes.join(' '),weak:weak||(L.quality<0.7&&how==='local')};
+    }catch(e){ S[side]={files,err:e.message||'לא הצלחתי לקרוא את הקובץ.'}; }
     drawSide(side); if(S.a&&S.a.L&&!endTouched) $('rcEnd').value=defEnd(); run();
   }
 
   function defEnd(){ const rows=S.a.L.rows; const last=Math.max(...rows.map(r=>r.date)); const y=Math.floor(last/10000), m=Math.floor(last/100)%100;
     const n=m===12?y*10000+1231:last; return Math.floor(n/10000)+'-'+String(Math.floor(n/100)%100).padStart(2,'0')+'-'+String(n%100).padStart(2,'0'); }
   const endNum=()=>{ const v=$('rcEnd').value; return v?+v.replace(/-/g,''):99991231; };
+  const names=x=>x.files.length===1?x.files[0].name:x.files.length+' קבצים: '+x.files.map(f=>f.name).join(', ');
 
   function drawSide(side){
     const box=$('rc-'+side+'-st'), x=S[side]; box.textContent=''; box.hidden=!x;
     $('rc-'+side).classList.toggle('has',!!x);
     if(!x) return;
-    const h=el('div','rc-fn'); h.appendChild(el('b',null,x.f.name)); box.appendChild(h);
+    const h=el('div','rc-fn'); h.appendChild(el('b',null,names(x))); box.appendChild(h);
     if(x.busy){ box.appendChild(el('p','rc-msg',x.msg)); return; }
     if(x.err){ box.appendChild(el('p','rc-msg bad',x.err)); }
-    if(x.L){ const L=x.L, ds=L.rows.map(r=>r.date), close=R.balAt(L,99991231);
-      const p=el('p','rc-meta'); p.textContent=`${L.rows.length} תנועות · ${R.dstr(Math.min(...ds))} עד ${R.dstr(Math.max(...ds))} · פתיחה ${fmt(L.opening)} · סגירה ${fmt(close)}`; box.appendChild(p);
-      const t=el('span','rc-how '+(x.how==='claude'?'cl':x.weak?'weak':'ok'),x.how==='claude'?'נקרא עם Claude':x.weak?'נקרא במחשב, לא בטוח':'נקרא במחשב'); box.appendChild(t);
+    if(x.L){ const L=x.L, ds=L.rows.map(r=>r.date);
+      const p=el('p','rc-meta'); p.textContent=`${L.rows.length} תנועות${L.pages>1?' ב־'+L.pages+' עמודים':''} · ${R.dstr(Math.min(...ds))} עד ${R.dstr(Math.max(...ds))} · פתיחה ${fmt(L.opening)} · סגירה ${fmt(L.closeCalc)}`; box.appendChild(p);
+      const t=el('span','rc-how '+(x.how==='local'?(x.weak?'weak':'ok'):'cl'),x.how==='claude'?'נקרא עם Claude':x.how==='mixed'?'חלק נקרא עם Claude':x.weak?'נקרא במחשב, לא בטוח':'נקרא במחשב'); box.appendChild(t);
+      /* checks on the reading itself: printed balances that don't follow, repeated lines between photos, unclear lines */
+      const w=[];
+      if(L.closeStated!=null&&!L.breaks.length) w.push(['ok','כל היתרות המודפסות מסתדרות עם התנועות.']);
+      L.breaks.slice(0,4).forEach(b=>w.push(['bad',b.close?`היתרה בסוף (${fmt(L.closeStated)}) לא יוצאת מהתנועות: הפרש ${fmt(b.diff)}. אולי חסרה שורה.`:
+        b.row.first?`בתחילת עמוד ${b.row.page} היתרה קופצת ב־${fmt(b.diff)}: אולי חסר עמוד או חלק מעמוד.`:
+        `בשורה של ${R.dstr(b.row.date)}${b.row.no?' (מס׳ '+b.row.no+')':''} היתרה לא מתאימה: הפרש ${fmt(b.diff)}. אולי הסכום נקרא לא נכון או שחסרה שורה לפניה.`]));
+      if(L.breaks.length>4) w.push(['bad',`ועוד ${L.breaks.length-4} מקומות שהיתרה לא מתאימה.`]);
+      (L.overlaps||[]).forEach(o=>w.push(['',o.n===1?`עמוד ${o.page} חוזר על שורה אחת מהעמוד שלפניו. לקחתי אותה פעם אחת.`:`עמוד ${o.page} חוזר על ${o.n} שורות מהעמוד שלפניו. לקחתי אותן פעם אחת.`]));
+      const un=L.rows.filter(r=>r.unsure).length; if(un) w.push(['warn',un===1?'שורה אחת לא הייתה קריאה לגמרי. כדאי לבדוק אותה מול הצילום (מסומנת בצהוב).':`${un} שורות לא היו קריאות לגמרי. כדאי לבדוק אותן מול הצילום (מסומנות בצהוב).`]);
+      if(w.length){ const ul=el('ul','rc-chk'); w.forEach(([c,t])=>ul.appendChild(el('li',c,t))); box.appendChild(ul); }
       if(x.note) box.appendChild(el('p','rc-msg',x.note)); }
     const acts=el('div','rc-acts');
-    if(isPdf(x.f)||isImg(x.f)){ const b=el('button','py-btn','קריאה עם Claude'); b.type='button'; b.title='כשהקריאה במחשב לא מדויקת, Claude קורא את הקובץ (עולה קרדיט)'; b.onclick=()=>load(side,x.f,true); acts.appendChild(b); }
+    if(x.files.some(f=>isPdf(f)||isImg(f))){ const b=el('button','py-btn','קריאה עם Claude'); b.type='button'; b.title='כשהקריאה במחשב לא מדויקת, Claude קורא כל עמוד (עולה קרדיט)'; b.onclick=()=>load(side,x.files,true); acts.appendChild(b); }
+    const add=el('button','py-btn','הוספת עמודים'); add.type='button'; add.title='עוד צילומים או קבצים של אותה כרטסת, לפי הסדר'; add.onclick=()=>{ addTo=side; $('rc-'+side+'-f').click(); }; acts.appendChild(add);
     const rm=el('button','py-btn','הסרה'); rm.type='button'; rm.onclick=()=>{ S[side]=null; drawSide(side); hideRes(); }; acts.appendChild(rm);
     box.appendChild(acts);
   }
+  let addTo=null;
 
   const TXT={
     mFlip:['אותה תנועה רשומה הפוך (זיכוי במקום חשבונית או להפך)','לבדוק את המסמך המקורי: אם זו חשבונית, הצד שרשם זיכוי צריך לתקן, ולהפך.'],
     mAmt:['אותה תנועה בסכום שונה (תשלום או חשבונית לא נכונים)','לבדוק מול המסמך או הבנק מה הסכום הנכון, ולבקש מהצד הטועה לתקן.'],
     bLate:['תשלומים דחויים שהם רשמו לפני הפירעון','הפרש עיתוי: שיקים שאצלם נרשמו כשהתקבלו, ואצלנו ייפרעו אחרי תאריך ההתאמה. לא צריך לתקן.'],
-    bInv:['חשבוניות שרשומות אצלם וחסרות אצלנו','לחפש אצלנו לפי הסכום (אולי נרשמו בכרטיס אחר). אם לא נמצאו, לבקש העתקים ולרשום.'],
-    bCredit:['זיכויים שרשומים אצלם וחסרים אצלנו','לבקש את חשבוניות הזיכוי ולרשום.'],
-    bPay:['תשלומים או ביטולי תשלום שרשומים רק אצלם','למשל שיק שחזר או נשלף. לבדוק מול הבנק.'],
+    bInv:['חשבוניות מס שרשומות אצלם וחסרות אצלנו','לחפש אצלנו לפי 4 הספרות האחרונות ולפי הסכום (אולי נרשמו בכרטיס אחר). אם לא נמצאו, לבקש העתקים ולרשום, כדי לא להפסיד את המע"מ.'],
+    bCredit:['חשבוניות זיכוי שרשומות אצלם וחסרות אצלנו','לבקש את חשבוניות הזיכוי ולרשום: בלי זה המע"מ שקיזזנו גבוה מדי.'],
+    bPay:['תשלומים שרשומים אצלם וחסרים אצלנו','תשלום שהם קיבלו ואין אצלנו, או שיק שחזר או נשלף. לבדוק מול הבנק ולרשום.'],
     aInv:['חשבוניות שרשומות רק אצלנו','לבדוק את המסמך: אולי חשבונית של ספק אחר שנרשמה בכרטיס הזה, או רישום כפול.'],
     aCredit:['זיכויים שרשומים רק אצלנו','לבקש מהם לרשום את הזיכוי, או לבדוק שהוא שייך לכרטיס הזה.'],
     bAdj:['ביטולי יתרה והתאמות שרשומים רק אצלם','בדרך כלל אגורות או שקלים בודדים שהם מחקו. אפשר להשאיר.'],
     aAdj:['ביטולי יתרה והתאמות שרשומים רק אצלנו','בדרך כלל אגורות או שקלים בודדים. אפשר להשאיר.'],
     xCancel:['רשומות שבוטלו באותה כרטסת (סה״כ 0)','מסמך ומסמך שמבטל אותו. לא משפיע על ההתאמה.'],
+    aLate:['שיקים דחויים שרשמנו לפני הפירעון','הפרש עיתוי: שיקים שנתנו והם ירשמו כשייפרעו, אחרי תאריך ההתאמה. לא צריך לתקן.'],
     aPay:['תשלומים שרשומים רק אצלנו','לרוב שיקים שהם רשמו כבר בתקופה הקודמת (בתוך יתרת הפתיחה שלהם). אחרת, לשלוח להם אסמכתא.']
   };
   const state=(v,inv)=>Math.abs(v)<0.01?'מאוזן':Math.sign(v)===inv?'חשבוניות פתוחות':'שולם יותר מהחשבוניות';
@@ -98,9 +143,11 @@
     $('rcBar').hidden=false;
     res=R.reconcile(S.a.L,S.b.L,endNum()); draw();
   }
+  /* a document number with its last 4 digits marked: that's what is compared between the two ledgers */
+  function noCell(c,no){ no=String(no||''); const m=no.match(/^(.*?)(\d{1,4})(\D*)$/); if(!m||!/\d{4}/.test(no.replace(/\D/g,''))){ c.textContent=no; return; } if(m[1]) c.appendChild(document.createTextNode(m[1])); c.appendChild(el('b','l4',m[2])); if(m[3]) c.appendChild(document.createTextNode(m[3])); }
   function itemsTable(items){
     const t=el('table','rc-it'), hd=t.createTHead().insertRow(); ['תאריך','ערך','מס׳','פרטים','סכום'].forEach(h=>{ const c=el('th',null,h); c.scope='col'; hd.appendChild(c); });
-    const tb=t.createTBody(); items.forEach(r=>{ const tr=tb.insertRow(); [R.dstr(r.date),r.vdate&&r.vdate!==r.date?R.dstr(r.vdate):'',r.no||'',(r.desc||r.text||'')+(r.dup?' · רישום כפול?':''),fmt(r.delta)].forEach((v,i)=>{ const c=tr.insertCell(); c.textContent=v; if(i===4) c.className='n'; }); });
+    const tb=t.createTBody(); items.forEach(r=>{ const tr=tb.insertRow(); if(r.unsure) tr.className='uns'; [R.dstr(r.date),r.vdate&&r.vdate!==r.date?R.dstr(r.vdate):'',r.no||'',(r.desc||r.text||'')+(r.dup?' · רישום כפול?':'')+(r.unsure?' · לא קריא לגמרי':''),fmt(r.delta)].forEach((v,i)=>{ const c=tr.insertCell(); if(i===2) noCell(c,v); else c.textContent=v; if(i===4) c.className='n'; }); });
     return t;
   }
   function pairTable(items){
@@ -114,7 +161,8 @@
     const card=el('section','py-card rc-card');
     const h=el('div','rc-h'); h.appendChild(el('h3',null,'טבלת ההתאמה ליום '+R.dstr(x.end)));
     const ok=el('span','rc-ok '+(Math.abs(x.check)<0.01?'ok':'bad'),Math.abs(x.check)<0.01?'ההתאמה סגורה':'יש הפרש של '+fmt(x.check)); h.appendChild(ok); card.appendChild(h);
-    card.appendChild(el('p','sub',`${x.pairs} תנועות הותאמו אוטומטית. הסכומים בכיוון של הכרטסת שלנו.`));
+    card.appendChild(el('p','sub',`${x.pairs+x.multi.length} תנועות הותאמו אוטומטית${x.multi.length?` (${x.multi.length} מהן כמה מול אחד)`:''}. הסכומים בכיוון של הכרטסת שלנו.`));
+    card.appendChild(keyPanel(x));
     const tbl=el('table','rc-tb'), tb=tbl.createTBody();
     const row=(label,sub,v,cls)=>{ const tr=tb.insertRow(); if(cls) tr.className=cls; const a=tr.insertCell(); a.appendChild(el('span',null,label)); if(sub) a.appendChild(el('small',null,sub)); const b=tr.insertCell(); b.className='n'; b.textContent=fmt(v); return tr; };
     row('יתרה בכרטסת שלנו',state(x.balA,inv),x.balA,'tot');
@@ -124,6 +172,11 @@
     if(Math.abs(x.openDiff)>=0.01) row((x.openDiff>=0?'➕ ':'➖ ')+'הפרש ביתרות הפתיחה',`פתיחה אצלנו ${fmt(x.openA)} · אצלם ${fmt(x.openB)}`,x.openDiff);
     row('יתרה בכרטסת שלהם',state(x.balB,inv),x.balB,'tot');
     card.appendChild(tbl);
+    if(x.multi.length){ const d=el('details','rc-d rc-multi'); d.appendChild(el('summary',null,`${x.multi.length} התאמות של כמה תנועות מול אחת`));
+      const t=el('table','rc-it'), hd=t.createTHead().insertRow(); ['אצלנו','אצלם','סכום'].forEach(h=>{ const c=el('th',null,h); c.scope='col'; hd.appendChild(c); });
+      const tb2=t.createTBody(); const one=r=>(r.no||'')+' '+R.dstr(r.date)+' '+fmt(r.delta);
+      x.multi.forEach(g=>{ const tr=tb2.insertRow(); [g.a.map(one).join(' + '),g.b.map(one).join(' + '),fmt(g.a.reduce((t,r)=>t+r.delta,0))].forEach((v,i)=>{ const c=tr.insertCell(); c.textContent=v; if(i===2) c.className='n'; }); });
+      d.appendChild(t); card.appendChild(d); }
     if(Math.abs(x.openDiff)>=0.01&&x.lines.some(l=>l.k==='aPay')){
       const p=el('p','rc-hint'); p.textContent=Math.abs(x.prior)<0.01?'התשלומים שרשומים רק אצלנו מסבירים את כל הפרש הפתיחה: הם נרשמו אצלם בתקופה הקודמת. אין הפרש משנים קודמות.':`אחרי קיזוז התשלומים שרשומים רק אצלנו (כנראה נרשמו אצלם בתקופה הקודמת) מהפרש הפתיחה, נשארים ${fmt(x.prior)} לבירור מול הכרטסות של התקופה הקודמת.`; card.appendChild(p); }
     const fix=x.lines.filter(l=>['bInv','bCredit','aInv'].includes(l.k)).reduce((t,l)=>t+l.sum,0);
@@ -134,6 +187,24 @@
     card.appendChild(acts);
     const aiBox=el('div','rc-ai'); aiBox.id='rcAi'; aiBox.hidden=true; aiBox.setAttribute('role','status'); card.appendChild(aiBox);
     box.appendChild(card);
+  }
+  /* what matters most, before the full table: missing tax invoices and credit notes (VAT), missing payments, duplicates, postdated checks, the reading checks */
+  function keyPanel(x){
+    const m=x.missing, box=el('div','rc-key');
+    const tile=(cls,title,big,sub,items,detail)=>{ const t=el('div','rc-k '+cls); t.appendChild(el('h4',null,title)); t.appendChild(el('b','rc-kn',big)); if(sub) t.appendChild(el('p',null,sub));
+      if(items&&items.length){ const d=el('details','rc-d'); d.appendChild(el('summary',null,'הרשימה')); d.appendChild(detail?detail(items):itemsTable(items)); t.appendChild(d); } box.appendChild(t); };
+    const nInv=m.inv.length, nCr=m.credit.length;
+    tile(nInv?'bad':'ok','חשבוניות מס חסרות אצלנו',nInv?nInv+' · '+fmt(m.invSum):'אין',nInv?'מע"מ בהן: '+fmt(m.invVat):'כל החשבוניות שלהם רשומות אצלנו.',m.inv);
+    tile(nCr?'bad':'ok','חשבוניות זיכוי חסרות אצלנו',nCr?nCr+' · '+fmt(m.creditSum):'אין',nCr?'מע"מ בהן: '+fmt(m.creditVat):'כל הזיכויים שלהם רשומים אצלנו.',m.credit);
+    const pb=x.lines.find(l=>l.k==='bPay'), pa=x.lines.find(l=>l.k==='aPay'), pays=(pb?pb.items:[]).concat(pa?pa.items:[]);
+    tile(pays.length?'warn':'ok','תשלומים לא מותאמים',pays.length?String(pays.length):'אין',(pb?pb.items.length+' רק אצלם':'')+(pb&&pa?' · ':'')+(pa?pa.items.length+' רק אצלנו':'')||'כל התשלומים מותאמים.',pays);
+    const dg=x.dups.a.map(g=>['אצלנו',g]).concat(x.dups.b.map(g=>['אצלם',g]));
+    tile(dg.length?'warn':'ok','רישומים כפולים',dg.length?String(dg.length):'אין',dg.length?dg.map(([w,g])=>w+': '+(g[0].no||R.dstr(g[0].date))+' ×'+g.length).slice(0,3).join(' · '):'לא מצאתי מסמך שנרשם פעמיים.',dg.flatMap(([,g])=>g));
+    const pd=x.postdated.a.concat(x.postdated.b);
+    if(pd.length) tile('','שיקים דחויים אחרי '+R.dstr(x.end),String(pd.length),x.postdated.a.length+' אצלנו · '+x.postdated.b.length+' אצלם',pd);
+    const bad=['a','b'].filter(k=>x.audit[k].breaks.length);
+    if(bad.length) tile('bad','בדיקת היתרות בכרטסות',bad.map(k=>(k==='a'?'אצלנו ':'אצלם ')+x.audit[k].breaks.length).join(' · '),'יש מקומות שהיתרה המודפסת לא יוצאת מהתנועות. הפירוט ליד כל כרטסת למעלה.');
+    return box;
   }
   /* Claude explains the gaps: only the table and the open entries are sent (built by MhRec.summaryText), never the files */
   async function explain(){
@@ -175,7 +246,8 @@
       '.meta{color:#555;margin:0 0 12px}table{width:100%;border-collapse:collapse;margin:4px 0}td,th{border-bottom:1px solid #ddd;padding:4px 6px;text-align:right;vertical-align:top}'+
       'th{background:#f3f3f3}.n{text-align:left;direction:ltr;white-space:nowrap;font-variant-numeric:tabular-nums}.tot td{font-weight:600;border-top:2px solid #111}'+
       '.do{color:#555;margin:0 0 4px}.st{display:inline-block;padding:2px 8px;border-radius:10px;background:'+(ok?'#e3f4e8':'#fbe4e4')+'}@page{margin:14mm}</style></head><body>'+
-      '<h1>התאמת כרטסות ליום '+esc(R.dstr(x.end))+'</h1><p class="meta">הכרטסת שלנו: '+esc(S.a.f.name)+' · הכרטסת שלהם: '+esc(S.b.f.name)+' · '+x.pairs+' תנועות הותאמו · <span class="st">'+(ok?'ההתאמה סגורה':'הפרש לא מוסבר: '+esc(fmt(x.check)))+'</span></p>'+
+      '<h1>התאמת כרטסות ליום '+esc(R.dstr(x.end))+'</h1><p class="meta">הכרטסת שלנו: '+esc(names(S.a))+' · הכרטסת שלהם: '+esc(names(S.b))+' · '+x.pairs+' תנועות הותאמו · <span class="st">'+(ok?'ההתאמה סגורה':'הפרש לא מוסבר: '+esc(fmt(x.check)))+'</span></p>'+
+      '<p class="meta">חשבוניות מס חסרות אצלנו: '+x.missing.inv.length+' · '+esc(fmt(x.missing.invSum))+' (מע"מ '+esc(fmt(x.missing.invVat))+') · חשבוניות זיכוי חסרות אצלנו: '+x.missing.credit.length+' · '+esc(fmt(x.missing.creditSum))+' (מע"מ '+esc(fmt(x.missing.creditVat))+')</p>'+
       '<table>'+sum+'</table>'+det+'<p class="meta" style="margin-top:18px">הופק במהדק · הסכומים בכיוון של הכרטסת שלנו</p></body></html>';
     const f=document.createElement('iframe'); f.setAttribute('aria-hidden','true'); f.style.cssText='position:fixed;width:0;height:0;border:0;left:-9999px';
     document.body.appendChild(f); const d=f.contentDocument; d.open(); d.write(html); d.close();
@@ -184,10 +256,12 @@
   async function toExcel(){
     const x=res; if(!x) return; await window.__mhNeed('xlsx'); const X=window.XLSX;
     const n=v=>Math.round(v*100)/100;
-    const a=[['התאמת כרטסות ליום '+R.dstr(x.end)],['הכרטסת שלנו',S.a.f.name],['הכרטסת שלהם',S.b.f.name],[],['','סכום'],['יתרה בכרטסת שלנו',n(x.balA)]];
+    const a=[['התאמת כרטסות ליום '+R.dstr(x.end)],['הכרטסת שלנו',names(S.a)],['הכרטסת שלהם',names(S.b)],[],['','סכום'],['יתרה בכרטסת שלנו',n(x.balA)]];
     x.lines.forEach(l=>a.push([TXT[l.k][0],n(l.sum)]));
+    const mm=x.missing;
     if(Math.abs(x.openDiff)>=0.01) a.push(['הפרש ביתרות הפתיחה',n(x.openDiff)]);
     a.push(['יתרה בכרטסת שלהם',n(x.balB)],['בדיקה (צריך להיות 0)',n(x.check)],[]);
+    a.push(['חשבוניות מס חסרות אצלנו',n(mm.invSum),'מע"מ',n(mm.invVat),mm.inv.length+' מסמכים'],['חשבוניות זיכוי חסרות אצלנו',n(mm.creditSum),'מע"מ',n(mm.creditVat),mm.credit.length+' מסמכים'],[]);
     x.lines.forEach(l=>{ if(l.pairs){ a.push([TXT[l.k][0]],['תאריך','מס׳','אצלנו','אצלם','הפרש','מה נראה']); l.items.forEach(m=>a.push([R.dstr(m.a.date),m.a.no||m.b.no||'',n(m.a.delta),n(m.b.delta),n(m.diff),m.why])); a.push([]); return; } a.push([TXT[l.k][0]],['תאריך','תאריך ערך','מס׳','פרטים','סכום']); l.items.forEach(r=>a.push([R.dstr(r.date),r.vdate&&r.vdate!==r.date?R.dstr(r.vdate):'',r.no||'',(r.desc||r.text||'')+(r.dup?' · רישום כפול?':''),n(r.delta)])); a.push([]); });
     /* numbers as numbers with thousands separators, so the file can be summed and filtered */
     const money=ws=>{ Object.keys(ws).forEach(k=>{ if(k[0]!=='!'&&ws[k].t==='n') ws[k].z='#,##0.00;(#,##0.00)'; }); return ws; };
@@ -201,10 +275,11 @@
 
   ['a','b'].forEach(side=>{
     const inp=$('rc-'+side+'-f'), drop=$('rc-'+side);
-    inp.addEventListener('change',()=>{ if(inp.files[0]) load(side,inp.files[0]); inp.value=''; });
+    inp.addEventListener('change',()=>{ const fs=[...inp.files]; if(fs.length) load(side,fs,false,addTo===side); addTo=null; inp.value=''; });
+    drop.querySelector('.rc-drop').addEventListener('click',()=>{ addTo=null; });
     drop.addEventListener('dragover',e=>{ e.preventDefault(); drop.classList.add('over'); });
     drop.addEventListener('dragleave',()=>drop.classList.remove('over'));
-    drop.addEventListener('drop',e=>{ e.preventDefault(); drop.classList.remove('over'); const f=e.dataTransfer.files[0]; if(f) load(side,f); });
+    drop.addEventListener('drop',e=>{ e.preventDefault(); drop.classList.remove('over'); const fs=[...e.dataTransfer.files]; if(fs.length) load(side,fs); });
   });
   $('rcEnd').addEventListener('change',()=>{ endTouched=true; run(); });
 })();
