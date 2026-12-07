@@ -1,7 +1,7 @@
 /* מהדק: app shell is network-first so updates arrive at once; libraries are cached so the app also works offline. */
 /* VERSION must match the version in the footer of index.html (tests/check-site.mjs checks it). A new version = a new cache,
    so every change to the site needs a new version number. */
-const VERSION='10.35';
+const VERSION='10.36';
 const APP='mahdek-app-'+VERSION, LIBS='mahdek-libs-v1';
 const SHELL=['./','./index.html','./manifest.webmanifest','./favicon.svg','./icon-192.png','./icon-512.png','./css/mahdek.css',
   './js/filetype.js','./js/merge.js','./js/tools.js','./js/side.js','./js/tasks.js','./js/mail.js','./js/lab.js','./js/analysis.js',
