@@ -111,6 +111,7 @@
   const ACTL={reply:'לענות','ask-client':'לבקש מהלקוח',print:'להדפסה',report:'לדוח',check:'לבדיקה',wait:'ממתין'};
   const CLIP='<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11.5l-8 8a5 5 0 0 1-7-7l8.5-8.5a3.3 3.3 0 0 1 4.7 4.7L9.7 17.2a1.7 1.7 0 0 1-2.4-2.4L15 7"/></svg>';
   function render(){ renderInner(); try{ window.dispatchEvent(new Event('mh:mail')); }catch(_){} }
+  window.addEventListener('mh:synced',e=>{ if(e.detail&&e.detail.name==='mail-done'){ try{ render(); }catch(_){} } });
   function renderInner(){
     urls.forEach(u=>URL.revokeObjectURL(u)); urls=[];
     tokNote();

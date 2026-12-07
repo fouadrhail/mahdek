@@ -191,6 +191,7 @@
   window.addEventListener('online',()=>flush());
   /* from the mailbox: the files wait here until a company is chosen (the sender's name picks one when it matches) */
   function fromMail(files,client){ const g=cos().find(c=>client&&(String(client).includes(c.name)||c.name.includes(String(client)))); inbox={files,opt:{src:'mail',guess:g&&g.id}}; location.hash='arc'; open(); }
+  { const b=$('toArc'); if(b) b.onclick=()=>{ const fs=window.__mhMerge&&window.__mhMerge.files?window.__mhMerge.files():[]; if(!fs.length) return; inbox={files:fs,opt:{src:'upload'}}; location.hash='arc'; open(); }; }
   window.__mhArc={open,addFiles,fromMail,flush,itemsOf:id=>local(id).items,pending:()=>pendingList,pull,openItem};
   refreshPending().then(()=>{ if(pendingList.length) flush(); });
   if(location.hash==='#arc') open();

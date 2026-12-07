@@ -97,5 +97,44 @@
     if(!skip) login();
   }
   window.addEventListener('load',()=>setTimeout(autoLogin,400));
-  window.__mhVault={login,hasKey:()=>!!tok(),getJson,putJson,updateJson,putFile,getBlob,remove,badge,setPending,state:()=>S,on:f=>{ subs.add(f); return ()=>subs.delete(f); }};
+
+  /* ---- mirrors: small things kept in this browser (tasks, mail marks, what Mahdek learned) copied to sync/<name>.json,
+     merged item by item with the other devices: the newer change of an item wins, a deletion wins over older edits ---- */
+  const MIR=[]; let quiet=false;
+  function mirror(name,key,toMap,fromMap){ MIR.push({name,key,toMap,fromMap}); }
+  const BASE='mahdek.sync.base.';
+  const J=x=>JSON.stringify(x===undefined?null:x);
+  async function syncOne(m){
+    let local={}; try{ local=m.toMap(JSON.parse(localStorage.getItem(m.key)||'null'))||{}; }catch(_){ local={}; }
+    let base=null; try{ base=JSON.parse(localStorage.getItem(BASE+m.name)||'null'); }catch(_){}
+    const first=!base; base=base||{}; const now=new Date().toISOString(), old='0';
+    const res=await updateJson('sync/'+m.name+'.json',R=>{
+      R=R&&R.items?R:{v:1,items:{},gone:{}};
+      Object.entries(local).forEach(([id,v])=>{ if(J(v)!==J(base[id])||first){ const at=first?old:now; const r=R.items[id], g=R.gone[id];
+        if(first&&(r||g)) return;  /* this device never synced: what the others did is newer than its old copy */
+        if(!r||at>=String(r.at||'')) { R.items[id]={v,at}; delete R.gone[id]; } } });
+      if(!first) Object.keys(base).forEach(id=>{ if(!(id in local)){ delete R.items[id]; R.gone[id]=now; } });
+      Object.entries(R.gone).forEach(([id,t])=>{ if(R.items[id]&&String(R.items[id].at)<=t) delete R.items[id]; });
+      return R; },'סנכרון: '+m.name);
+    const map={}; Object.entries(res.data.items).forEach(([id,x])=>{ map[id]=x.v; });
+    quiet=true; try{ localStorage.setItem(m.key,JSON.stringify(m.fromMap(map))); localStorage.setItem(BASE+m.name,JSON.stringify(map)); }catch(_){} quiet=false;
+    if(J(map)!==J(local)) window.dispatchEvent(new CustomEvent('mh:synced',{detail:{name:m.name,key:m.key}}));
+  }
+  let mirT=0, mirBusy=false;
+  async function syncAll(){ if(!tok()||mirBusy) return; mirBusy=true; try{ for(const m of MIR){ try{ await syncOne(m); }catch(_){} } } finally{ mirBusy=false; } }
+  const soon=()=>{ clearTimeout(mirT); mirT=setTimeout(syncAll,1500); };
+  /* every write to a mirrored key schedules a sync (the modules keep writing to localStorage as before) */
+  try{ const set=Storage.prototype.setItem; Storage.prototype.setItem=function(k,v){ set.call(this,k,v); if(!quiet&&this===window.localStorage&&MIR.some(m=>m.key===k)) soon(); }; }catch(_){}
+  window.addEventListener('load',()=>setTimeout(syncAll,1200));
+  document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible') syncAll(); });
+  window.addEventListener('online',syncAll);
+
+  /* what is mirrored */
+  const byId=(arr,k)=>Object.fromEntries((Array.isArray(arr)?arr:[]).filter(Boolean).map(x=>[k(x),x]));
+  mirror('tasks','mahdek.tasks.v1',a=>byId(a,t=>String(t.id)),m=>Object.values(m).sort((a,b)=>(+a.order||0)-(+b.order||0)));
+  mirror('mail-done','mahdek.mail.done.v1',a=>Object.fromEntries((Array.isArray(a)?a:[]).map(k=>[k,1])),m=>Object.keys(m));
+  mirror('learned','mahdek.learned.v1',o=>{ o=o||{}; const r={}; Object.entries(o.ids||{}).forEach(([k,v])=>{ r['i:'+k]=v; }); Object.entries(o.domains||{}).forEach(([k,v])=>{ r['d:'+k]=v; }); return r; },
+    m=>{ const o={ids:{},domains:{}}; Object.entries(m).forEach(([k,v])=>{ if(k.startsWith('i:')) o.ids[k.slice(2)]=v; else if(k.startsWith('d:')) o.domains[k.slice(2)]=v; }); return o; });
+  mirror('lessons','mahdek.lessons.v1',a=>byId(a,x=>String(x.name||'')+'|'+String(x.id||'')),m=>Object.values(m).sort((a,b)=>String(a.at||'').localeCompare(String(b.at||''))).slice(-300));
+  window.__mhVault={login,syncAll,hasKey:()=>!!tok(),getJson,putJson,updateJson,putFile,getBlob,remove,badge,setPending,state:()=>S,on:f=>{ subs.add(f); return ()=>subs.delete(f); }};
 })();

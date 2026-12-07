@@ -968,6 +968,7 @@
   let bookRaw=null;
   const LESSON_KEY='mahdek.lessons.v1'; let lessons=[];
   try{ const v=JSON.parse(localStorage.getItem(LESSON_KEY)||'[]'); if(Array.isArray(v)) lessons=v; }catch(_){}
+  window.addEventListener('mh:synced',e=>{ const n=e.detail&&e.detail.name; try{ if(n==='learned'){ const v=JSON.parse(localStorage.getItem(LEARN_KEY)||'null'); if(v&&v.ids&&v.domains) learned=v; } if(n==='lessons'){ const v=JSON.parse(localStorage.getItem(LESSON_KEY)||'[]'); if(Array.isArray(v)) lessons=v; } }catch(_){} });
   function indexSuppliers(list){ const t={ids:{},domains:{},emails:{},phones:{},keys:[],logos:[],layouts:[]};
     (list||[]).forEach(s=>{ if(!s||!s.name) return; const nm=String(s.name).slice(0,60);
       [s.id].concat(s.ids||[]).forEach(v=>{ const id=String(v||'').replace(/\D/g,''); if(id.length===9&&validId(id)) t.ids[id]=nm; });

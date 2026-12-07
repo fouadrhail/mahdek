@@ -40,6 +40,7 @@
       order:t.order!=null?+t.order:(t.created||Date.now()),created:t.created||Date.now()};
   }
   T=T.map(norm).filter(t=>t.title);
+  window.addEventListener('mh:synced',e=>{ if(e.detail&&e.detail.name==='tasks'){ try{ T=(JSON.parse(localStorage.getItem(KEY)||'[]')||[]).map(norm).filter(t=>t.title); }catch(_){} try{ render(); }catch(_){} try{ window.dispatchEvent(new Event('mh:tasks')); }catch(_){} } });
   const save=()=>{ try{ localStorage.setItem(KEY,JSON.stringify(T)); }catch(_){ toast('לא הצלחתי לשמור בדפדפן הזה'); } try{ window.dispatchEvent(new Event('mh:tasks')); }catch(_){} };
 
   const tKey=t=>t.due?keyOf(t.scope,t.due):cur(t.scope);

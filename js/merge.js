@@ -148,7 +148,8 @@
     clear:()=>{items.forEach(x=>x.url&&URL.revokeObjectURL(x.url));items=[];render();setStatus('');setBar(0);},
     setName:n=>{ $('fname').value=n; },
     ready:()=>items.length>0&&items.every(x=>x.kind==='other'||x.pages!==null)&&!$('merge').disabled,
-    run:()=>$('merge').click()
+    run:()=>$('merge').click(),
+    files:()=>items.map(x=>x.file)
   };
 
   function jpegOrientation(buf){
