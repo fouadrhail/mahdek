@@ -98,6 +98,7 @@ if('serviceWorker' in navigator){ window.addEventListener('load',function(){
     <button type="button" role="tab" id="m-an" aria-controls="s-an" aria-selected="false"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><circle cx="11" cy="14" r="2.6"/><path d="m13 16 2.2 2.2"/></svg>ניתוח</button>
     <button type="button" role="tab" id="m-rec" aria-controls="s-rec" aria-selected="false"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="7.5" height="16" rx="1.5"/><rect x="13.5" y="4" width="7.5" height="16" rx="1.5"/><path d="M5.5 8.5h2.5M5.5 12h2.5M16 8.5h2.5M16 12h2.5M9.5 16.5h5"/></svg>התאמות</button>
     <button type="button" role="tab" id="m-pay" aria-controls="s-pay" aria-selected="false"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18"/><path d="M7 15h3"/><path d="M8 6V4h8v2"/></svg>שכר</button>
+    <button type="button" role="tab" id="m-arc" aria-controls="s-arc" aria-selected="false"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="5" rx="1.5"/><path d="M5 9v9.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V9"/><path d="M10 13h4"/></svg>ארכיון</button>
     <button type="button" role="tab" id="m-lab" aria-controls="s-lab" aria-selected="false"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3h6M10 3v6l-5.5 9.5A1.7 1.7 0 0 0 6 21h12a1.7 1.7 0 0 0 1.5-2.5L14 9V3"/><path d="M7.5 15h9"/></svg>מעבדה</button>
   </nav>
 
@@ -348,11 +349,19 @@ if('serviceWorker' in navigator){ window.addEventListener('load',function(){
     <div id="rcRes" hidden></div>
   </section>
   <section class="section py" id="s-pay" role="tabpanel" aria-labelledby="m-pay" hidden>
-    <div class="an-head"><h2>שכר</h2><p class="hm-hint">לכל חברה אופן חישוב משלה. בוחרים חברה, מעלים את קובץ הנוכחות, ומהדק מפצל את השעות לפי הכללים שלה: רגילות, 125%, 150% ומנוחה, גם בשעות עשרוניות לתוכנת השכר. הקבצים נשארים במחשב שלך.</p></div>
+    <div class="an-head"><h2>שכר</h2><p class="hm-hint">לכל חברה אופן חישוב משלה. בוחרים חברה, מעלים את קובץ הנוכחות, ומהדק מפצל את השעות לפי הכללים שלה: רגילות, 125%, 150% ומנוחה, גם בשעות עשרוניות לתוכנת השכר. כל חודש נשמר בנפרד, עם המסמכים שלו, ומופיע בכל מכשיר שמחובר במפתח.</p></div>
     <p class="lb-status" id="pyStatus" role="status" hidden></p>
     <div class="py-cos" id="pyCos"></div>
     <div class="py-add" id="pyAdd" hidden><input id="pyNewName" aria-label="שם החברה" placeholder="שם החברה" autocomplete="off"><input id="pyNewId" aria-label="ח.פ (לא חובה)" placeholder="ח.פ (לא חובה)" inputmode="numeric" autocomplete="off"><button type="button" id="pyAddOk" class="py-btn dark">הוספה</button><button type="button" id="pyAddNo" class="py-btn">ביטול</button></div>
     <div class="py-co" id="pyCo" hidden></div>
+  </section>
+  <section class="section py ar" id="s-arc" role="tabpanel" aria-labelledby="m-arc" hidden>
+    <div class="an-head"><h2>ארכיון</h2><p class="hm-hint">מסמכים לכל חברה, מכל מכשיר: מצלמים בטלפון, מעלים מהמחשב או שולחים מהמייל. מהדק קורא כל מסמך, נותן לו שם לפי מה שמצא ושומר אותו במאגר הפרטי שלך, לפי שנה וחודש.</p></div>
+    <p class="vault-st" id="arSync" role="status"></p>
+    <p class="lb-status" id="arStatus" role="status" hidden></p>
+    <div class="py-cos" id="arCos"></div>
+    <div class="py-add" id="arAdd" hidden><input id="arNewName" aria-label="שם החברה" placeholder="שם החברה" autocomplete="off"><input id="arNewId" aria-label="ח.פ (לא חובה)" placeholder="ח.פ (לא חובה)" inputmode="numeric" autocomplete="off"><button type="button" id="arAddOk" class="py-btn dark">הוספה</button><button type="button" id="arAddNo" class="py-btn">ביטול</button></div>
+    <div id="arCo"></div>
   </section>
   <section class="section lb" id="s-lab" role="tabpanel" aria-labelledby="m-lab" hidden>
     <div class="lb-top"><h2>מעבדה</h2><p class="lb-sub" id="lbSub">נותנים עבודה לעובד, והוא עונה בבדיקה הקרובה.</p></div>
@@ -503,7 +512,7 @@ if('serviceWorker' in navigator){ window.addEventListener('load',function(){
     <span>יש גרסה חדשה של מהדק.</span>
     <button type="button" onclick="location.reload()">רענון</button>
   </div>
-  <footer class="ver"><svg viewBox="0 0 40 20" width="30" height="15" aria-hidden="true" class="mini-stapler"><path d="M3 16.5h33" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M4 12.5V10a4 4 0 0 1 4-4h22a5 5 0 0 1 5 5v1.5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg><span class="stamp">מהדק · גרסה 10.23 · עודכן 7.12.2026</span></footer>
+  <footer class="ver"><svg viewBox="0 0 40 20" width="30" height="15" aria-hidden="true" class="mini-stapler"><path d="M3 16.5h33" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M4 12.5V10a4 4 0 0 1 4-4h22a5 5 0 0 1 5 5v1.5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg><span class="stamp">מהדק · גרסה 10.24 · עודכן 7.12.2026</span></footer>
 </div>
 
 <script src="js/filetype.js"></script>
@@ -518,8 +527,11 @@ if('serviceWorker' in navigator){ window.addEventListener('load',function(){
 <script src="js/mail.js"></script>
 <script src="js/lab.js"></script>
 <script src="js/analysis.js"></script>
+<script src="js/vault.js"></script>
+<script src="js/archive-engine.js"></script>
 <script src="js/payroll-engine.js"></script>
 <script src="js/payroll.js"></script>
+<script src="js/archive.js"></script>
 <script src="js/reconcile-engine.js"></script>
 <script src="js/reconcile.js"></script>
 <script>

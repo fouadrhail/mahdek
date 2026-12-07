@@ -9,33 +9,25 @@
   const api=()=>`https://api.github.com/repos/${REPO}/contents/${FILE}`;
   const H=()=>({Authorization:'Bearer '+tok(),Accept:'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'});
   const DAYS=['ראשון','שני','שלישי','רביעי','חמישי','שישי','שבת'];
-  let cos=[], cur=null, sha=null, loaded=false, results=null;
-  const load=()=>{ try{ const j=JSON.parse(localStorage.getItem(LS)||'{}'); cos=Array.isArray(j.companies)?j.companies:[]; cur=j.cur||null; }catch(_){ cos=[]; } };
-  const saveLocal=()=>{ try{ localStorage.setItem(LS,JSON.stringify({companies:cos,cur})); }catch(_){} };
+  let cos=[], cur=null, loaded=false, results=null, deleted={}, dirty=false;
+  const load=()=>{ try{ const j=JSON.parse(localStorage.getItem(LS)||'{}'); cos=Array.isArray(j.companies)?j.companies:[]; cur=j.cur||null; deleted=j.deleted||{}; dirty=!!j.dirty; }catch(_){ cos=[]; } };
+  const ensure=()=>{ if(!loaded){ load(); loaded=true; } };
+  const saveLocal=()=>{ try{ localStorage.setItem(LS,JSON.stringify({companies:cos,cur,deleted,dirty})); }catch(_){} };
   function status(t,bad){ const s=$('pyStatus'); s.hidden=!t; s.textContent=t||''; s.classList.toggle('bad',!!bad); }
-  const dec64=b=>new TextDecoder().decode(Uint8Array.from(atob(b.replace(/\n/g,'')),c=>c.charCodeAt(0)));
-  const enc64=s=>{ const u=new TextEncoder().encode(s); let b=''; for(let i=0;i<u.length;i+=0x8000) b+=String.fromCharCode(...u.subarray(i,i+0x8000)); return btoa(b); };
+  const V=()=>window.__mhVault, MA=window.MhArc;
+  /* two devices: companies by the newer edit, approved employees month by month, removals kept as tombstones (MhArc.mergeCompanies) */
+  function absorb(remote){ const m=MA.mergeCompanies({companies:cos,deleted},remote||{}); cos=m.companies; deleted=m.deleted; if(cur&&!cos.some(c=>c.id===cur)) cur=cos[0]?cos[0].id:null; saveLocal(); }
   async function pull(){
-    if(!tok()) return;
-    try{ const r=await fetch(api(),{headers:H(),cache:'no-store'}); if(r.status===404){ sha=null; return; } if(!r.ok) return;
-      const j=await r.json(); sha=j.sha; const remote=(JSON.parse(dec64(j.content)).companies)||[];
-      const byId=new Map(cos.map(c=>[c.id,c]));
-      remote.forEach(c=>{ const l=byId.get(c.id); if(!l||String(c.updated||'')>String(l.updated||'')) byId.set(c.id,c); });
-      cos=[...byId.values()]; saveLocal();
-    }catch(_){}
+    ensure(); if(!tok()||!V()) return;
+    try{ const {data}=await V().getJson(FILE); if(data) absorb(data); if(dirty) push(true); }catch(_){}
   }
   let pushT=0;
-  function push(){ clearTimeout(pushT); pushT=setTimeout(async()=>{
-    if(!tok()) return;
-    for(let i=0;i<2;i++){
-      try{ const body={app:'mahdek',kind:'payroll-companies',v:1,updated:new Date().toISOString(),companies:cos};
-        const r=await fetch(api(),{method:'PUT',headers:{...H(),'Content-Type':'application/json'},body:JSON.stringify({message:'שכר – אופן חישוב',content:enc64(JSON.stringify(body,null,1)),...(sha?{sha}:{})})});
-        if(r.ok){ sha=(await r.json()).content.sha; status(''); return; }
-        if(r.status===409||r.status===422){ await pull(); continue; }
-        if(r.status===403||r.status===404){ status('נשמר במחשב הזה. כדי שיישמר גם במאגר הפרטי (ועומר יראה אותו), המפתח צריך הרשאת כתיבה.'); return; }
-      }catch(_){ status('נשמר במחשב הזה. השמירה במאגר הפרטי תנסה שוב בשינוי הבא.'); return; }
-    }
-  },700); }
+  function push(now){ dirty=true; saveLocal(); clearTimeout(pushT); pushT=setTimeout(async()=>{
+    if(!tok()||!V()) return;
+    try{ await V().updateJson(FILE,remote=>{ absorb(remote); return {app:'mahdek',kind:'payroll-companies',v:2,updated:new Date().toISOString(),companies:cos,deleted}; },'שכר – חברות וחודשים');
+      dirty=false; saveLocal(); status(''); }
+    catch(e){ status(e&&(e.status===403||e.status===404)?'נשמר במכשיר הזה. כדי שיישמר גם במאגר הפרטי, המפתח צריך הרשאת כתיבה.':'נשמר במכשיר הזה. הסנכרון ינסה שוב.'); }
+  },now?0:700); }
   function touch(c){ c.updated=new Date().toISOString(); saveLocal(); push(); }
   const company=()=>cos.find(c=>c.id===cur)||null;
 
@@ -98,12 +90,14 @@
     const acts=el('div','py-acts'); acts.appendChild(el('span','sp'));
     const del=el('button','py-btn','מחיקת החברה'); del.type='button'; let armed=false;
     del.onclick=()=>{ if(!armed){ armed=true; del.textContent='ללחוץ שוב כדי למחוק'; setTimeout(()=>{ armed=false; del.textContent='מחיקת החברה'; },4000); return; }
-      cos=cos.filter(x=>x!==c); cur=cos[0]?cos[0].id:null; results=null; saveLocal(); push(); drawCos(); drawCo(); };
+      deleted[c.id]=new Date().toISOString(); cos=cos.filter(x=>x!==c); cur=cos[0]?cos[0].id:null; results=null; saveLocal(); push(); drawCos(); drawCo(); };
     acts.appendChild(del); k.appendChild(acts); box.appendChild(k);
     const a=el('div','py-card'); a.appendChild(el('h3',null,'קובץ נוכחות'));
-    a.appendChild(el('p','sub','Excel, CSV או PDF של דוח נוכחות. כמה עובדים בקובץ – מהדק מפריד ביניהם, סופר ימי עבודה ומסכם 100%, 125%, 150% וסה״כ, בשעות עשרוניות לתוכנת השכר (שעה וחצי = 1.50).'));
-    const drop=el('label','lb-drop'); const fi=el('input'); fi.type='file'; fi.accept='.xlsx,.xls,.csv,.pdf'; fi.multiple=true; fi.hidden=true; drop.appendChild(fi);
-    drop.appendChild(el('span',null,'גוררים לכאן קובץ נוכחות (Excel או PDF) או לוחצים לבחירה'));
+    a.appendChild(el('p','sub','Excel, CSV, PDF או צילום של דוח נוכחות. כמה עובדים בקובץ – מהדק מפריד ביניהם, סופר ימי עבודה ומסכם 100%, 125%, 150% וסה״כ, בשעות עשרוניות לתוכנת השכר (שעה וחצי = 1.50). הקובץ נשמר גם בארכיון של החברה, לפי החודש.'));
+    const cam=el('label','ar-pick cam'); const ci=el('input'); ci.type='file'; ci.accept='image/*'; ci.setAttribute('capture','environment'); ci.hidden=true; cam.appendChild(ci); cam.appendChild(el('span',null,'צילום דוח נוכחות'));
+    ci.onchange=()=>{ if(ci.files.length) readFiles([...ci.files]); ci.value=''; }; const cr=el('div','ar-btns'); cr.appendChild(cam); a.appendChild(cr);
+    const drop=el('label','lb-drop'); const fi=el('input'); fi.type='file'; fi.accept='.xlsx,.xls,.csv,.pdf,image/*'; fi.multiple=true; fi.hidden=true; drop.appendChild(fi);
+    drop.appendChild(el('span',null,'גוררים לכאן קובץ נוכחות (Excel, PDF או תמונה) או לוחצים לבחירה'));
     fi.onchange=()=>{ if(fi.files.length) readFiles([...fi.files]); fi.value=''; };
     drop.addEventListener('dragover',e=>{ e.preventDefault(); drop.classList.add('drag'); }); drop.addEventListener('dragleave',()=>drop.classList.remove('drag'));
     drop.addEventListener('drop',e=>{ e.preventDefault(); drop.classList.remove('drag'); if(e.dataTransfer.files.length) readFiles([...e.dataTransfer.files]); });
@@ -132,18 +126,44 @@
   /* some attendance systems write a wrong sheet size (e.g. A1:A14 while the data runs to column Y): measure the real cells */
   function fixRef(ws){ let r0=1e9,c0=1e9,r1=-1,c1=-1; Object.keys(ws).forEach(k=>{ if(k[0]==='!') return; const a=XLSX.utils.decode_cell(k); if(a.r<r0) r0=a.r; if(a.c<c0) c0=a.c; if(a.r>r1) r1=a.r; if(a.c>c1) c1=a.c; });
     if(r1>=0) ws['!ref']=XLSX.utils.encode_range({s:{r:Math.min(r0,0),c:Math.min(c0,0)},e:{r:r1,c:c1}}); }
+  /* a photo or a scanned PDF: the text is read on this device (OCR), then the same rule as a PDF report */
+  async function readScan(f,kind){
+    const M=window.__mh2; if(!M) return null;
+    const det=await M.detect(f,kind); const lines=det&&det.ev&&det.ev.lines||[];
+    return {sheet:kind==='image'?'צילום':'PDF',people:MA.attendanceFromLines(lines,f.name.replace(/\.[^.]+$/,''),cellDate),pdf:true,ocr:true};
+  }
+  /* every attendance file also goes to the company's archive, in the month of its shifts */
+  function archiveSrc(f,r){
+    const c=company(); if(!c||!window.__mhArc) return;
+    const mk=MA.majorityMonth(((r&&r.people)||[]).flatMap(p=>p.rows.map(x=>x.date)))||'';
+    const [y,m]=mk.split('-'); window.__mhArc.addFiles([f],{coId:c.id,src:'payroll',cat:'שכר',month:mk||undefined,name:'נוכחות '+c.name+(m?' '+(+m)+'-'+y:'')+' '+f.name.replace(/\.[^.]+$/,'')});
+  }
   async function readFiles(files){
     const out=$('pyOut'); out.textContent='קורא את הקובץ…'; const sheets=[];
     for(const f of files){
-      if(/\.pdf$/i.test(f.name)||f.type==='application/pdf'){ try{ const r=await readPdf(f); r.file=f.name; if(!r.people.length) r.error='לא מצאתי בדוח שורות עם תאריך ושעות כניסה ויציאה'; sheets.push(r); }catch(_){ sheets.push({file:f.name,sheet:'',error:'לא הצלחתי לקרוא את ה־PDF (אם הוא סרוק, עדיף לשלוח את הדוח כאקסל)'}); } continue; }
+      const before=sheets.length;
+      await readOne(f,sheets);
+      archiveSrc(f,{people:sheets.slice(before).flatMap(s=>s.people||[])});
+    }
+    finish(sheets);
+  }
+  async function readOne(f,sheets){
+    if(/^image\//.test(f.type)){ const out=$('pyOut'); if(out) out.textContent='קורא את הצילום… (בפעם הראשונה זה לוקח כחצי דקה)';
+      try{ const r=await readScan(f,'image'); if(!r||!r.people.length) sheets.push({file:f.name,sheet:'',error:'לא מצאתי בצילום שורות עם תאריך ושעות כניסה ויציאה. כדאי לצלם ישר, באור טוב, כשכל הדף בתמונה.'}); else { r.file=f.name; sheets.push(r); } }
+      catch(_){ sheets.push({file:f.name,sheet:'',error:'לא הצלחתי לקרוא את הצילום'}); }
+      return; }
+    {
+      if(/\.pdf$/i.test(f.name)||f.type==='application/pdf'){ try{ let r=await readPdf(f); if(!r.people.length){ const s=await readScan(f,'pdf').catch(()=>null); if(s&&s.people.length) r=s; } r.file=f.name; if(!r.people.length) r.error='לא מצאתי בדוח שורות עם תאריך ושעות כניסה ויציאה'; sheets.push(r); }catch(_){ sheets.push({file:f.name,sheet:'',error:'לא הצלחתי לקרוא את ה־PDF'}); } return; }
       if(/\.(csv|txt)$/i.test(f.name)||/csv|text\/plain/.test(f.type||'')){ /* CSV: own reader (UTF-8 / UTF-16 / Windows-1255, comma / semicolon / tab), every cell stays text so 02/11/2026 is never read as February */
         try{ const r=readSheet(f.name.replace(/\.[^.]+$/,''),csvRows(await f.arrayBuffer())); r.file=f.name; sheets.push(r); }catch(_){ sheets.push({file:f.name,sheet:'',error:'לא הצלחתי לפתוח את הקובץ'}); }
-        continue; }
-      try{ await window.__mhNeed('xlsx'); }catch(_){ sheets.push({file:f.name,sheet:'',error:'לא הצלחתי לטעון את קורא האקסל. בדוק חיבור לאינטרנט ונסה שוב.'}); continue; }
+        return; }
+      try{ await window.__mhNeed('xlsx'); }catch(_){ sheets.push({file:f.name,sheet:'',error:'לא הצלחתי לטעון את קורא האקסל. בדוק חיבור לאינטרנט ונסה שוב.'}); return; }
       try{ const wb=XLSX.read(new Uint8Array(await f.arrayBuffer()),{type:'array',cellDates:true});
         wb.SheetNames.forEach(n=>{ const ws=wb.Sheets[n]; fixRef(ws); const aoa=XLSX.utils.sheet_to_json(ws,{header:1,raw:true,defval:null}); const r=readSheet(n,aoa); r.file=f.name; sheets.push(r); }); }
       catch(_){ sheets.push({file:f.name,sheet:'',error:'לא הצלחתי לפתוח את הקובץ'}); }
     }
+  }
+  function finish(sheets){
     /* the same employee across files and sheets is one person */
     const byWho=new Map(); sheets.forEach(s=>(s.people||[]).forEach(p=>{ if(!byWho.has(p.who)) byWho.set(p.who,[]); byWho.get(p.who).push(...p.rows); }));
     results={sheets,merged:[...byWho].map(([who,rows])=>({who,rows})),hasSplit:sheets.some(s=>s.hasSplit),splitNote:(sheets.find(s=>s.splitNote)||{}).splitNote||''}; calc();
@@ -244,15 +264,40 @@
     results={sheets:[],people:[{who:x.who,own:!!x.own,R:rulesOf(c,x.who),days,sum,edited:!!x.edited}],fromSaved:true};
     drawResults(); const out=$('pyOut'); if(out){ out.scrollIntoView({behavior:'smooth',block:'start'}); reopen(x.who); }
   }
+  function payDocs(c){ const R=window.__mhArc; if(!R) return [];
+    const pend=(R.pending()||[]).filter(x=>x.coId===c.id).map(x=>({...x.meta,pending:true}));
+    return pend.concat(R.itemsOf(c.id)||[]).filter(x=>x.cat==='שכר'||x.src==='payroll'); }
   function drawMonth(){
     const box=$('pyMonth'); if(!box) return; box.textContent=''; const c=company(); if(!c) return;
-    const keys=Object.keys(c.months||{}).filter(k=>Object.keys(c.months[k].emp||{}).length).sort().reverse();
-    if(!curMonth||!keys.includes(curMonth)) curMonth=keys[0]||null;
-    const head=el('div','py-acts'); head.style.marginTop='0'; head.appendChild(el('h3',null,'עובדים שאושרו'+(curMonth?' · חודש '+monthLabel(curMonth):'')));
+    const approved=Object.keys(c.months||{}).filter(k=>Object.keys(c.months[k].emp||{}).length);
+    const docs=payDocs(c); const now=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jerusalem',year:'numeric',month:'2-digit'}).format(new Date()).slice(0,7);
+    const keys=[...new Set([...approved,...docs.map(d=>d.month).filter(Boolean),now])].sort().reverse();
+    if(!curMonth||!keys.includes(curMonth)) curMonth=approved.sort().reverse()[0]||now;
+    /* the months, one chip each: approved employees and documents are kept per month, on every device */
+    const bar=el('div','py-months'); bar.setAttribute('role','group'); bar.setAttribute('aria-label','חודש');
+    keys.forEach(k=>{ const n=Object.keys((c.months&&c.months[k]&&c.months[k].emp)||{}).length, d=docs.filter(x=>x.month===k).length;
+      const b=el('button','py-chip'); b.type='button'; b.setAttribute('aria-pressed',String(k===curMonth)); b.textContent=monthLabel(k);
+      if(n||d) b.appendChild(el('small',null,[n?(n===1?'עובד אחד':n+' עובדים'):'',d?(d===1?'מסמך אחד':d+' מסמכים'):''].filter(Boolean).join(' · ')));
+      b.onclick=()=>{ curMonth=k; drawMonth(); }; bar.appendChild(b); });
+    const other=el('input'); other.type='month'; other.setAttribute('aria-label','חודש אחר'); other.title='חודש אחר'; other.onchange=()=>{ if(other.value){ curMonth=other.value; drawMonth(); } }; bar.appendChild(other);
+    box.appendChild(bar);
+    const sync=el('p','vault-st'); box.appendChild(sync); if(V()) V().badge(sync);
+    /* documents of the month: photographed or uploaded here, kept in the company's archive */
+    const dk=el('div','py-docs'); dk.appendChild(el('h4',null,'מסמכי שכר לחודש '+monthLabel(curMonth)));
+    const row=el('div','ar-btns');
+    const mk=curMonth; const pick=(label,cap)=>{ const l=el('label','ar-pick'+(cap?' cam':'')); const i=el('input'); i.type='file'; i.hidden=true; if(cap){ i.accept='image/*'; i.setAttribute('capture','environment'); } else i.multiple=true;
+      i.onchange=()=>{ if(i.files.length&&window.__mhArc) window.__mhArc.addFiles([...i.files],{coId:c.id,src:'payroll',cat:'שכר',month:mk}); i.value=''; setTimeout(drawMonth,300); };
+      l.appendChild(i); l.appendChild(el('span',null,label)); return l; };
+    row.append(pick('צילום מסמך',true),pick('העלאת מסמך',false)); dk.appendChild(row);
+    const md=docs.filter(x=>x.month===curMonth);
+    if(md.length){ const ul=el('ul','py-dl'); md.forEach(x=>{ const li=el('li'); const b=el('button','py-btn',x.pending?'ממתין לסנכרון':'פתיחה'); b.type='button'; b.disabled=!!x.pending; b.onclick=()=>window.__mhArc.openItem(x);
+      li.appendChild(el('span',null,x.name)); li.appendChild(b); ul.appendChild(li); }); dk.appendChild(ul); }
+    else dk.appendChild(el('p','sub','עוד אין מסמכים לחודש הזה: תלושים, דוחות נוכחות, טפסים. מה שמצלמים כאן נשמר בארכיון של החברה ומופיע בכל מכשיר.'));
+    box.appendChild(dk);
+    const head=el('div','py-acts'); head.appendChild(el('h3',null,'עובדים שאושרו · '+monthLabel(curMonth)));
     head.appendChild(el('span','sp'));
-    if(keys.length>1){ const s=el('select'); keys.forEach(k=>{ const o=el('option',null,'חודש '+monthLabel(k)); o.value=k; if(k===curMonth) o.selected=true; s.appendChild(o); }); s.onchange=()=>{ curMonth=s.value; drawMonth(); }; head.appendChild(s); }
     box.appendChild(head);
-    if(!curMonth){ box.appendChild(el('p','sub','עוד לא אושר אף עובד. מעלים קובץ נוכחות, בודקים, ולוחצים "אישור ושמירה". כל עובד שמאושר נשמר כאן, ובסוף מזינים את כולם יחד בתוכנת השכר.')); return; }
+    if(!(c.months&&c.months[curMonth]&&Object.keys(c.months[curMonth].emp||{}).length)){ box.appendChild(el('p','sub','לחודש הזה עוד לא אושר אף עובד. מעלים קובץ נוכחות, בודקים, ולוחצים "אישור ושמירה". כל עובד שמאושר נשמר בחודש שלו, ובסוף מזינים את כולם יחד בתוכנת השכר.')); return; }
     const list=Object.values(c.months[curMonth].emp).sort((a,b)=>String(a.who).localeCompare(String(b.who),'he'));
     const rest=list.some(x=>x.rest>0); const C=[['reg','100%'],['ot125','125%'],['ot150','150%'],...(rest?[['rest','מנוחה']]:[]),['total','סה״כ שעות']];
     box.appendChild(el('p','sub',list.length+' עובדים אושרו לחודש הזה. המספרים בשעות עשרוניות, מוכנים להזנה בתוכנת השכר.'));
@@ -263,7 +308,7 @@
       const op=el('button','py-btn dark','פירוט ועריכה'); op.type='button'; op.onclick=()=>openSaved(x);
       const rm=el('button','py-btn','הסרה'); rm.type='button'; let armed=false;
       rm.onclick=()=>{ if(!armed){ armed=true; rm.textContent='ללחוץ שוב'; setTimeout(()=>{ armed=false; rm.textContent='הסרה'; },4000); return; }
-        delete c.months[curMonth].emp[x.who]; touch(c); drawMonth(); if(results&&results.people&&results.people.some(q=>q.who===x.who)) drawResults(); };
+        delete c.months[curMonth].emp[x.who]; c.gone=c.gone||{}; c.gone[curMonth+'|'+x.who]=new Date().toISOString(); touch(c); drawMonth(); if(results&&results.people&&results.people.some(q=>q.who===x.who)) drawResults(); };
       const td=el('td'); td.style.whiteSpace='nowrap'; td.append(op,document.createTextNode(' '),rm); tr.appendChild(td); t.appendChild(tr);
       for(const k in all) all[k]+=x[k]||0; dd+=x.days; });
     const tot=el('tr','tot'); tot.appendChild(el('td',null,'סה״כ')); tot.appendChild(el('td',null,String(dd))); C.forEach(([k])=>tot.appendChild(el('td',null,d2(all[k])))); tot.append(el('td'),el('td')); t.appendChild(tot);
@@ -296,7 +341,12 @@
     $('pyNewName').value=''; $('pyNewId').value=''; $('pyAdd').hidden=true; touch(c); drawCos(); drawCo(); };
   $('pyAddNo').onclick=()=>{ $('pyAdd').hidden=true; };
   $('pyNewName').addEventListener('keydown',e=>{ if(e.key==='Enter') $('pyAddOk').click(); });
-  async function open(){ if(!loaded){ load(); loaded=true; } if(!cur&&cos[0]) cur=cos[0].id; drawCos(); drawCo(); await pull(); if(!cur&&cos[0]) cur=cos[0].id; drawCos(); if(!results) drawCo(); }
-  window.__mhPay={open,engine:{payShift,payPerson,readSheet}};
+  async function open(){ ensure(); if(!cur&&cos[0]) cur=cos[0].id; drawCos(); drawCo(); await pull(); if(!cur&&cos[0]) cur=cos[0].id; drawCos(); if(!results) drawCo(); else drawMonth();
+    const c=company(); if(c&&window.__mhArc){ await window.__mhArc.pull(c.id); drawMonth(); } }
+  /* the same companies serve the archive */
+  function list(){ ensure(); return cos.map(c=>({id:c.id,name:c.name,hp:c.hp||''})); }
+  function add(name,hp){ ensure(); const c={id:'c'+Date.now().toString(36),name,hp:hp||'',rules:null,emp:{},created:new Date().toISOString()}; cos.push(c); touch(c); if(!cur) cur=c.id; saveLocal(); return c.id; }
+  document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible'&&!$('s-pay').hidden&&!results) open(); });
+  window.__mhPay={open,pull,list,add,docsChanged:id=>{ const c=company(); if(c&&c.id===id&&!$('s-pay').hidden) drawMonth(); },engine:{payShift,payPerson,readSheet}};
   if(location.hash==='#pay') open();
 })();

@@ -1335,3 +1335,47 @@ footer.ver .mini-stapler{color:#696969}
   .bar-in .go2:disabled{display:none}
   .bar-in .progress{order:5}
 }
+
+/* v10.24 sync line, archive, payroll months */
+.vault-st{margin:0 0 12px;font-size:.88rem;color:var(--muted);display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.vault-st:empty{display:none}
+.vault-st::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--muted);flex:none}
+.vault-st.ok::before{background:#1f8a4c}.vault-st.busy::before{background:#c27c0e}.vault-st.bad::before,.vault-st.warn::before{background:#c0392b}
+.vault-st.bad,.vault-st.warn{color:var(--ink)}
+.vault-go{border:1px solid var(--rule);background:var(--paper);color:var(--ink);border-radius:999px;padding:6px 14px;font:inherit;font-weight:600;min-height:36px;cursor:pointer}
+.ar-btns{display:flex;flex-wrap:wrap;gap:10px;margin:10px 0}
+.ar-pick{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 20px;border-radius:999px;border:1px solid var(--rule);background:var(--paper);color:var(--ink);font-weight:600;cursor:pointer}
+.ar-pick.cam{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.ar-pick.cam::before{content:"";width:18px;height:18px;background:currentColor;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linejoin='round'%3E%3Cpath d='M4 8h3l2-2.5h6L17 8h3v11H4z'/%3E%3Ccircle cx='12' cy='13' r='3.5'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linejoin='round'%3E%3Cpath d='M4 8h3l2-2.5h6L17 8h3v11H4z'/%3E%3Ccircle cx='12' cy='13' r='3.5'/%3E%3C/svg%3E") center/contain no-repeat}
+.ar-pick:focus-within{outline:2px solid var(--ink);outline-offset:2px}
+.ar-drop{min-height:64px;display:flex;align-items:center;justify-content:center;text-align:center;color:var(--muted)}
+.ar-filt{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 12px}
+.ar-filt input{flex:1 1 220px;min-width:0}
+.ar-filt input,.ar-filt select{min-height:42px;border:1px solid var(--rule);border-radius:12px;background:var(--paper);color:var(--ink);padding:0 12px;font:inherit}
+.ar-m{font-size:.82rem;font-weight:600;color:var(--muted);margin:14px 2px 6px;letter-spacing:.02em}
+.ar-row{display:flex;align-items:center;gap:12px;padding:10px 4px;border-top:1px solid var(--rule)}
+.ar-row.busy{opacity:.75}
+.ar-row.pend .ar-ic{background:#fdf1dc;color:#8a5a00}
+.ar-row.chk .ar-t small{color:#8a5a00}
+.ar-ic{flex:none;width:44px;height:44px;border-radius:12px;background:var(--soft,#eef0f3);color:var(--ink);display:flex;align-items:center;justify-content:center;font-size:.7rem;font-weight:700;letter-spacing:.04em}
+.ar-t{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.ar-t b{font-weight:600;overflow-wrap:anywhere}
+.ar-t small{color:var(--muted);font-size:.82rem}
+.ar-t .py-nmi{width:100%}
+.ar-acts{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end}
+.ar-inbox{border:1px solid var(--ink)}
+.py-chip.guess{outline:2px solid var(--ink);outline-offset:2px}
+.py-months{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
+.py-months input[type=month]{min-height:40px;border:1px solid var(--rule);border-radius:999px;padding:0 12px;background:var(--paper);color:var(--ink);font:inherit}
+.py-docs{border:1px solid var(--rule);border-radius:16px;padding:12px 14px;margin:6px 0 14px}
+.py-docs h4{margin:0 0 2px;font-size:1rem}
+.py-dl{list-style:none;margin:6px 0 0;padding:0}
+.py-dl li{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 0;border-top:1px solid var(--rule)}
+.py-dl li span{min-width:0;overflow-wrap:anywhere}
+@media (max-width:640px){
+  .ar-row{flex-wrap:wrap}
+  .ar-acts{width:100%;justify-content:flex-start;padding-inline-start:56px}
+  .ar-pick{flex:1 1 auto;justify-content:center}
+}
+.ar-filt select{flex:1 1 140px}
+@media (max-width:640px){ .ar-acts .py-btn{padding:6px 12px;min-height:38px;font-size:.88rem} }

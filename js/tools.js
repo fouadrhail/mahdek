@@ -5,8 +5,8 @@
   let lastFiles='join';
   function show(t){
     if(t==='home'||t==='mail'||t==='lab'||!t) t='join';
-    const sec=(!t||t==='home')?'home':t==='tasks'?'tasks':t==='mail'?'mail':t==='lab'?'lab':t==='an'?'an':t==='pay'?'pay':t==='rec'?'rec':'files';
-    ['home','files','tasks','mail','an','pay','rec','lab'].forEach(k=>{$('s-'+k).hidden=k!==sec;$('m-'+k).setAttribute('aria-selected',String(k===sec));});
+    const sec=(!t||t==='home')?'home':t==='tasks'?'tasks':t==='mail'?'mail':t==='lab'?'lab':t==='an'?'an':t==='pay'?'pay':t==='arc'?'arc':t==='rec'?'rec':'files';
+    ['home','files','tasks','mail','an','pay','arc','rec','lab'].forEach(k=>{$('s-'+k).hidden=k!==sec;$('m-'+k).setAttribute('aria-selected',String(k===sec));});
     if(sec!=='files'){ document.body.dataset.tab=sec; ['merge','convert','edit','sign'].forEach(k=>{$('p-'+k).hidden=true;}); return; }
     const key=t==='files'||t==='convert'?'convert':t==='pages'?'edit':t==='sign'?'sign':'merge';
     lastFiles=t&&key!=='merge'?t:'join';
@@ -20,6 +20,7 @@
   $('m-an').addEventListener('click',()=>{location.hash='an';show('an');});
   $('m-rec').addEventListener('click',()=>{location.hash='rec';show('rec');});
   $('m-pay').addEventListener('click',()=>{location.hash='pay';show('pay'); if(window.__mhPay) window.__mhPay.open();});
+  $('m-arc').addEventListener('click',()=>{location.hash='arc';show('arc'); if(window.__mhArc) window.__mhArc.open();});
   $('m-lab').addEventListener('click',()=>{location.hash='lab';show('lab'); if(window.__mhLab) window.__mhLab.load(true);});
   $('t-merge').addEventListener('click',()=>{location.hash='join';show('join');});
   $('t-convert').addEventListener('click',()=>{location.hash='files';show('files');});

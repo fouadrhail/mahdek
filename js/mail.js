@@ -171,6 +171,11 @@
       const go=el('button','go'); go.type='button'; go.innerHTML=ICON.merge; go.appendChild(document.createTextNode('הידוק להדפסה'));
       go.title='כל הקבצים של המייל הזה בקובץ PDF אחד'; go.addEventListener('click',()=>toMerge(m,false,true,go)); acts.appendChild(go);
       const mv=el('button','ml-btn','במסך ההידוק'); mv.type='button'; mv.title='לסדר, להוריד קבצים או לשנות שם לפני ההידוק'; mv.addEventListener('click',()=>toMerge(m,true,false,mv)); acts.appendChild(mv);
+      if(window.__mhArc){ const ar=el('button','ml-btn','לארכיון'); ar.type='button'; ar.title='לשמור את הקבצים של המייל בארכיון של החברה';
+        ar.addEventListener('click',async()=>{ ar.disabled=true; ar.textContent='מכין…'; let files=[]; try{ files=await fileObjs(m,true); }catch(_){}
+          ar.disabled=false; ar.textContent='לארכיון'; if(!files.length){ status('לא הצלחתי להוריד את הקבצים של המייל. אולי אין חיבור כרגע.',true); return; }
+          window.__mhArc.fromMail(files,m.client||''); });
+        acts.appendChild(ar); }
     }
     const g=safeUrl(m.gmail); if(g){ const a=el('a','ml-btn','Gmail'); a.href=g; a.target='_blank'; a.rel='noopener'; a.title='פתיחה ב־Gmail'; acts.appendChild(a); }
     const key=dayOf.get(m).day+'/'+m.id, isDone=doneSet().has(key), dn=el('button','ml-btn'+(isDone?' on':''),isDone?'טופל ✓':'סימון כטופל'); dn.type='button';
