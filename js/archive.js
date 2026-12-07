@@ -117,13 +117,47 @@
 
   /* ---- screen ---- */
   function status(t,bad){ const s=$('arStatus'); if(!s) return; s.hidden=!t; s.textContent=t||''; s.classList.toggle('bad',!!bad); }
+  /* home: one folder per company; inside a company: its details and folders by kind of document */
+  let view='home';
+  const FOLDER='<svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M3 7.5A1.5 1.5 0 0 1 4.5 6h4.2l2 2h8.8A1.5 1.5 0 0 1 21 9.5v8A1.5 1.5 0 0 1 19.5 19h-15A1.5 1.5 0 0 1 3 17.5z"/></svg>';
+  const count=id=>local(id).items.length+pendingList.filter(x=>x.coId===id).length;
+  function enter(id){ cur=id; ls.set(CUR,cur); view='co'; filt={q:'',cat:'',mk:''}; draw(); pull(cur).then(draw); }
   function drawCos(){
-    const box=$('arCos'); if(!box) return; box.textContent=''; const list=cos();
-    if(cur&&!list.some(c=>c.id===cur)) cur=null; if(!cur&&list[0]) cur=list[0].id;
-    list.forEach(c=>{ const b=el('button','py-chip'); b.type='button'; b.setAttribute('aria-pressed',String(c.id===cur)); b.textContent=c.name;
-      const n=local(c.id).items.length+pendingList.filter(x=>x.coId===c.id).length; if(n) b.appendChild(el('small',null,n===1?'מסמך אחד':n+' מסמכים'));
-      b.onclick=()=>{ cur=c.id; ls.set(CUR,cur); filt={q:'',cat:'',mk:''}; draw(); pull(cur).then(draw); }; box.appendChild(b); });
-    const a=el('button','py-chip add','+ חברה חדשה'); a.type='button'; a.onclick=()=>{ $('arAdd').hidden=false; $('arNewName').focus(); }; box.appendChild(a);
+    const box=$('arCos'); if(!box) return; box.textContent=''; box.className='ar-home'; const list=cos();
+    if(cur&&!list.some(c=>c.id===cur)){ cur=null; view='home'; }
+    if(view==='co'&&cur){ const c=list.find(x=>x.id===cur); const bc=el('nav','ar-crumb'); bc.setAttribute('aria-label','מיקום בארכיון');
+      const back=el('button','py-btn','‹ כל החברות'); back.type='button'; back.onclick=()=>{ view='home'; draw(); }; bc.append(back,el('b',null,c.name)); box.appendChild(bc); return; }
+    const g=el('div','ar-folders');
+    list.forEach(c=>{ const b=el('button','ar-folder'); b.type='button'; b.setAttribute('aria-label','תיקיית '+c.name);
+      const ic=el('span','ar-fi'); ic.innerHTML=FOLDER; b.appendChild(ic); b.appendChild(el('b',null,c.name));
+      const n=count(c.id); b.appendChild(el('small',null,[c.hp?'ח.פ '+c.hp:'',c.tik?'תיק ניכויים '+c.tik:''].filter(Boolean).join(' · ')||'בלי ח.פ ותיק ניכויים'));
+      b.appendChild(el('small','n',n?(n===1?'מסמך אחד':n+' מסמכים'):'ריקה'));
+      b.onclick=()=>enter(c.id); g.appendChild(b); });
+    const a=el('button','ar-folder add'); a.type='button'; a.appendChild(el('b',null,'+ חברה חדשה')); a.onclick=()=>{ $('arAdd').hidden=false; $('arNewName').focus(); }; g.appendChild(a);
+    box.appendChild(g);
+  }
+  /* the company's details: name, ח.פ and deductions file, editable, kept with the company everywhere */
+  function details(c){
+    const k=el('div','py-card ar-det'); k.appendChild(el('h3',null,'פרטי החברה'));
+    const g=el('div','ar-dg'); const f=(label,val,ph,num)=>{ const l=el('label','py-f'); l.appendChild(el('span',null,label)); const i=el('input'); i.value=val||''; i.placeholder=ph; if(num) i.inputMode='numeric'; l.appendChild(i); g.appendChild(l); return i; };
+    const nm=f('שם החברה',c.name,'שם החברה'), hp=f('ח.פ',c.hp,'9 ספרות',true), tk=f('תיק ניכויים',c.tik,'9 ספרות',true);
+    const note=el('p','sub'); note.setAttribute('role','status');
+    const save=()=>{ const v={name:nm.value.trim()||c.name,hp:hp.value.replace(/\D/g,''),tik:tk.value.replace(/\D/g,'')}; hp.value=v.hp; tk.value=v.tik;
+      const warn=[v.hp&&v.hp.length!==9?'ח.פ צריך 9 ספרות':'',v.tik&&v.tik.length!==9?'תיק ניכויים בדרך כלל 9 ספרות':''].filter(Boolean).join(' · ');
+      if(v.name===c.name&&v.hp===(c.hp||'')&&v.tik===(c.tik||'')){ note.textContent=warn; return; }
+      window.__mhPay.update(c.id,v); note.textContent=(warn?warn+' · ':'')+'נשמר'; drawCos(); };
+    [nm,hp,tk].forEach(i=>{ i.addEventListener('change',save); i.addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); i.blur(); } }); });
+    k.append(g,note); return k;
+  }
+  function folders(c){
+    const all=pendingList.filter(x=>x.coId===c.id).map(x=>x.meta).concat(local(c.id).items);
+    const cats=['שכר','חשבוניות וקבלות','בנק','רשויות','חוזים','אחר'];
+    const g=el('div','ar-folders sub');
+    const tile=(label,val,n)=>{ const b=el('button','ar-folder'+(filt.cat===val?' on':'')); b.type='button'; b.setAttribute('aria-pressed',String(filt.cat===val));
+      const ic=el('span','ar-fi'); ic.innerHTML=FOLDER; b.append(ic,el('b',null,label),el('small','n',n===1?'מסמך אחד':n+' מסמכים')); b.onclick=()=>{ filt.cat=val; draw(); }; return b; };
+    g.appendChild(tile('הכול','',all.length));
+    cats.forEach(k=>{ const n=all.filter(x=>x.cat===k).length; if(n||k==='שכר'||k==='חשבוניות וקבלות') g.appendChild(tile(k,k,n)); });
+    return g;
   }
   function picker(label,accept,cap,cls){
     const l=el('label','ar-pick'+(cls?' '+cls:'')); const i=el('input'); i.type='file'; i.hidden=true; if(accept) i.accept=accept; if(cap) i.setAttribute('capture','environment'); else i.multiple=true;
@@ -134,9 +168,11 @@
     const box=$('arCo'); if(!box) return; box.textContent='';
     if(inbox){ const k=el('div','py-card ar-inbox'); k.appendChild(el('h3',null,inbox.files.length+' קבצים ממתינים לארכיון'));
       k.appendChild(el('p','sub','בחר לאיזו חברה לשמור אותם:')); const row=el('div','py-cos');
-      cos().forEach(c=>{ const b=el('button','py-chip'+(inbox.opt.guess===c.id?' guess':'')); b.type='button'; b.textContent=c.name; b.onclick=()=>{ const x=inbox; inbox=null; cur=c.id; ls.set(CUR,cur); addFiles(x.files,{...x.opt,coId:c.id}); draw(); }; row.appendChild(b); });
+      cos().forEach(c=>{ const b=el('button','py-chip'+(inbox.opt.guess===c.id?' guess':'')); b.type='button'; b.textContent=c.name; b.onclick=()=>{ const x=inbox; inbox=null; cur=c.id; ls.set(CUR,cur); view='co'; addFiles(x.files,{...x.opt,coId:c.id}); draw(); }; row.appendChild(b); });
       const no=el('button','py-btn','ביטול'); no.type='button'; no.onclick=()=>{ inbox=null; draw(); }; row.appendChild(no); k.appendChild(row); box.appendChild(k); }
-    const c=cos().find(x=>x.id===cur); if(!c){ if(!inbox) box.appendChild(el('p','sub','מוסיפים חברה, ואז אפשר להעלות אליה מסמכים מכל מכשיר.')); return; }
+    const c=cos().find(x=>x.id===cur);
+    if(view!=='co'||!c){ if(!cos().length&&!inbox) box.appendChild(el('p','sub','מוסיפים חברה, ולכל חברה נפתחת תיקייה. אפשר להעלות אליה מסמכים מכל מכשיר.')); return; }
+    box.appendChild(details(c)); box.appendChild(folders(c));
     const up=el('div','py-card ar-up'); up.appendChild(el('h3',null,'הוספת מסמכים ל'+c.name));
     up.appendChild(el('p','sub','מצלמים, בוחרים קבצים, גוררים או מדביקים. מהדק קורא כל מסמך, נותן לו שם לפי מה שמצא (תאריך, ספק, סוג, סכום) ושומר במאגר הפרטי.'));
     const row=el('div','ar-btns'); row.append(picker('צילום מסמך','image/*',true,'cam'),picker('בחירת קבצים','',false)); up.appendChild(row);
@@ -187,13 +223,13 @@
   }
   function draw(){ if(!$('arCo')) return; const st=$('arSync'); if(st&&!st.dataset.on&&V()){ st.dataset.on='1'; V().badge(st); } drawCos(); drawCo(); }
 
-  $('arAddOk').onclick=()=>{ const n=$('arNewName').value.trim(); if(!n){ $('arNewName').focus(); return; } const id=window.__mhPay.add(n,$('arNewId').value.replace(/\D/g,''));
-    $('arNewName').value=''; $('arNewId').value=''; $('arAdd').hidden=true; cur=id; ls.set(CUR,cur); draw(); };
+  $('arAddOk').onclick=()=>{ const n=$('arNewName').value.trim(); if(!n){ $('arNewName').focus(); return; } const id=window.__mhPay.add(n,$('arNewId').value.replace(/\D/g,''),$('arNewTik').value.replace(/\D/g,''));
+    $('arNewName').value=''; $('arNewId').value=''; $('arNewTik').value=''; $('arAdd').hidden=true; enter(id); };
   $('arAddNo').onclick=()=>{ $('arAdd').hidden=true; };
   $('arNewName').addEventListener('keydown',e=>{ if(e.key==='Enter') $('arAddOk').click(); });
-  document.addEventListener('paste',e=>{ if($('s-arc').hidden) return; const fs=[...(e.clipboardData&&e.clipboardData.files||[])]; if(fs.length){ e.preventDefault(); addFiles(fs,{src:'upload'}); } });
+  document.addEventListener('paste',e=>{ if($('s-arc').hidden) return; const fs=[...(e.clipboardData&&e.clipboardData.files||[])]; if(fs.length){ e.preventDefault(); if(view==='co'&&cur) addFiles(fs,{src:'upload',coId:cur}); else { inbox={files:fs,opt:{src:'upload'}}; draw(); } } });
   async function open(){ await refreshPending(); draw(); if(window.__mhPay&&window.__mhPay.pull) await window.__mhPay.pull();
-    const list=cos(); if(!cur||!list.some(c=>c.id===cur)) cur=list[0]?list[0].id:null; draw(); if(cur) await pull(cur); draw(); flush(); }
+    const list=cos(); if(cur&&!list.some(c=>c.id===cur)){ cur=null; view='home'; } draw(); for(const c of list){ await pull(c.id); } draw(); flush(); }
   document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible'&&!$('s-arc').hidden) open(); });
   window.addEventListener('online',()=>flush());
   /* from the mailbox: the files wait here until a company is chosen (the sender's name picks one when it matches) */

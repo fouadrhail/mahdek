@@ -80,7 +80,7 @@
   }
   function drawCo(){
     const box=$('pyCo'); box.textContent=''; const c=company(); box.hidden=!c; if(!c) return;
-    const k=el('div','py-card'); k.appendChild(el('h3',null,c.name)); k.appendChild(el('p','sub',(c.hp?'ח.פ '+c.hp+' · ':'')+'אופן החישוב של החברה. עובד שמחושב אחרת מקבל כללים משלו בתוצאות. כל שינוי נשמר מיד.'));
+    const k=el('div','py-card'); k.appendChild(el('h3',null,c.name)); k.appendChild(el('p','sub',(c.hp?'ח.פ '+c.hp+' · ':'')+(c.tik?'תיק ניכויים '+c.tik+' · ':'')+'אופן החישוב של החברה. עובד שמחושב אחרת מקבל כללים משלו בתוצאות. כל שינוי נשמר מיד.'));
     const rd=el('details','py-rd'); rd.appendChild(el('summary',null,'אופן החישוב של החברה'+(c.rules?' · הוגדר':' · לא הוגדר')+' (לפתיחה ועריכה)'));
     if(!c.rules) rd.appendChild(el('p','py-wait','לחברה הזו עוד לא הוגדר אופן חישוב. עד שיוגדר: אם בדוח הנוכחות כבר יש חלוקה ל־100% / 125% / 150% מהדק לוקח אותה, ואם אין – כל השעות נספרות 100%.'));
     rd.appendChild(rulesForm(c.rules,(r,redraw)=>{ c.rules=r; touch(c); drawCos(); if(redraw) drawCo(); else if(results) calc(); },true));
@@ -413,9 +413,11 @@
   async function open(){ const st=$('pySync'); if(st&&!st.dataset.on&&V()){ st.dataset.on='1'; V().badge(st); } ensure(); if(!cur&&cos[0]) cur=cos[0].id; drawCos(); drawCo(); await pull(); if(!cur&&cos[0]) cur=cos[0].id; drawCos(); if(!results) drawCo(); else drawMonth();
     const c=company(); if(c&&window.__mhArc){ await window.__mhArc.pull(c.id); drawMonth(); } }
   /* the same companies serve the archive */
-  function list(){ ensure(); return cos.map(c=>({id:c.id,name:c.name,hp:c.hp||''})); }
-  function add(name,hp){ ensure(); const c={id:'c'+Date.now().toString(36),name,hp:hp||'',rules:null,emp:{},created:new Date().toISOString()}; cos.push(c); touch(c); if(!cur) cur=c.id; saveLocal(); return c.id; }
+  function list(){ ensure(); return cos.map(c=>({id:c.id,name:c.name,hp:c.hp||'',tik:c.tik||''})); }
+  /* company details edited from the archive (name, ח.פ, deductions file) */
+  function update(id,patch){ ensure(); const c=cos.find(x=>x.id===id); if(!c) return; ['name','hp','tik'].forEach(k=>{ if(patch[k]!=null) c[k]=String(patch[k]).trim(); }); touch(c); if(!$('s-pay').hidden){ drawCos(); drawCo(); } }
+  function add(name,hp,tik){ ensure(); const c={id:'c'+Date.now().toString(36),name,hp:hp||'',tik:tik||'',rules:null,emp:{},created:new Date().toISOString()}; cos.push(c); touch(c); if(!cur) cur=c.id; saveLocal(); return c.id; }
   document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible'&&!$('s-pay').hidden&&!results) open(); });
-  window.__mhPay={open,pull,list,add,docsChanged:id=>{ const c=company(); if(c&&c.id===id&&!$('s-pay').hidden) drawMonth(); },engine:{payShift,payPerson,readSheet}};
+  window.__mhPay={open,pull,list,add,update,docsChanged:id=>{ const c=company(); if(c&&c.id===id&&!$('s-pay').hidden) drawMonth(); },engine:{payShift,payPerson,readSheet}};
   if(location.hash==='#pay') open();
 })();
