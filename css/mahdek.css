@@ -1392,3 +1392,8 @@ footer.ver .mini-stapler{color:#696969}
 .vl-qr{display:flex;justify-content:center;padding:12px;background:#fff;border-radius:16px;margin:0 auto 10px;width:fit-content}
 .vl-qr img,.vl-qr canvas{display:block}
 .vault-st .vault-go{margin-inline-start:4px}
+
+.vl-scan{width:100%;min-height:48px;margin-bottom:6px}
+.vl-cam{border-radius:16px;overflow:hidden;background:#000;margin:6px 0 10px;aspect-ratio:1}
+.vl-cam video{width:100%;height:100%;object-fit:cover;display:block}
+.vlogin .vl-or{margin:10px 0 8px;font-size:.85rem}

@@ -64,19 +64,21 @@
 
   /* ---- signing in like any app: the key is the password, kept by the phone's / browser's password manager (which clearing history leaves alone) ---- */
   async function check(t){ try{ const r=await fetch('https://api.github.com/repos/'+REPO,{headers:{Authorization:'Bearer '+t,Accept:'application/vnd.github+json'},cache:'no-store'}); return r.ok?'ok':r.status===401?'bad':'noaccess'; }catch(_){ return 'offline'; } }
-  function keep(t){ try{ localStorage.setItem(TOK,t); }catch(_){} }
+  function keep(t){ try{ localStorage.setItem(TOK,t); }catch(_){} try{ if(navigator.storage&&navigator.storage.persist) navigator.storage.persist(); }catch(_){} }
   let dlg=null;
   function login(prefill,note){
     if(!dlg){
       dlg=document.createElement('dialog'); dlg.className='vlogin'; dlg.setAttribute('aria-labelledby','vlT');
       dlg.innerHTML='<form id="vlForm" action="#" autocomplete="on"><h2 id="vlT">כניסה למהדק</h2>'+
-        '<p>כדי שהשכר, הארכיון והדואר יהיו זהים בכל מכשיר. אחרי הכניסה הדפדפן יציע לשמור את הסיסמה – כדאי לאשר, ואז הכניסה הבאה אוטומטית, גם אחרי מחיקת היסטוריה.</p>'+
+        '<p>פעם אחת בכל מכשיר, כדי שהשכר, הארכיון, המשימות והדואר יהיו זהים בכל מקום. הכי קל: במחשב לוחצים "חיבור מכשיר נוסף", וכאן סורקים.</p>'+
+        '<button type="button" class="py-btn dark vl-scan" id="vlScan">סריקת קוד מהמחשב (בלי סיסמה)</button><div class="vl-cam" id="vlCam" hidden><video id="vlVid" playsinline muted></video></div><p class="vl-msg" id="vlMsg" role="status"></p><p class="vl-or">או עם סיסמה:</p>'+
         '<label>שם משתמש<input name="username" id="vlUser" autocomplete="username" value="מהדק" spellcheck="false"></label>'+
         '<label>סיסמה (מפתח הגישה, github_pat_…)<input name="password" id="vlPass" type="password" autocomplete="current-password" spellcheck="false" required></label>'+
-        '<p class="vl-msg" id="vlMsg" role="status"></p>'+
-        '<div class="vl-acts"><button type="submit" class="py-btn dark" id="vlGo">כניסה</button><button type="button" class="py-btn" id="vlNo">המשך בלי כניסה</button></div></form>';
+        '<div class="vl-acts"><button type="submit" class="py-btn" id="vlGo">כניסה</button><button type="button" class="py-btn" id="vlNo">המשך בלי כניסה</button></div></form>';
       document.body.appendChild(dlg);
       const f=dlg.querySelector('form'), msg=dlg.querySelector('#vlMsg');
+      dlg.querySelector('#vlScan').onclick=()=>scan(msg);
+      dlg.addEventListener('close',stopCam);
       dlg.querySelector('#vlNo').onclick=()=>{ try{ sessionStorage.setItem('mahdek.skipLogin','1'); }catch(_){} dlg.close(); };
       f.addEventListener('submit',async e=>{ e.preventDefault(); const t=dlg.querySelector('#vlPass').value.trim(); if(!t) return;
         msg.textContent='בודק…'; const r=await check(t);
@@ -96,7 +98,7 @@
   async function pair(){
     const t=tok(); if(!t) return login();
     if(!pdlg){ pdlg=document.createElement('dialog'); pdlg.className='vlogin';
-      pdlg.innerHTML='<h2>חיבור מכשיר נוסף</h2><p>פותחים את המצלמה בטלפון ומכוונים לקוד. נפתח מהדק מחובר, ואז לוחצים "שמירת הסיסמה" כדי שהטלפון יזכור. הקוד נעלם אחרי דקה.</p><div class="vl-qr" id="vlQr" role="img" aria-label="קוד QR לחיבור הטלפון"></div><p class="vl-msg" id="vlQm"></p><div class="vl-acts"><button type="button" class="py-btn" id="vlQx">סגירה</button></div>';
+      pdlg.innerHTML='<h2>חיבור מכשיר נוסף</h2><p>בטלפון: פותחים את מהדק מהאייקון במסך הבית ← כניסה ← <b>סריקת קוד מהמחשב</b>, ומכוונים לקוד. אפשר גם לסרוק במצלמה הרגילה של הטלפון. הקוד נעלם אחרי דקה.</p><div class="vl-qr" id="vlQr" role="img" aria-label="קוד QR לחיבור הטלפון"></div><p class="vl-msg" id="vlQm"></p><div class="vl-acts"><button type="button" class="py-btn" id="vlQx">סגירה</button></div>';
       document.body.appendChild(pdlg); const close=()=>{ clearTimeout(pT); pdlg.querySelector('#vlQr').textContent=''; pdlg.close(); };
       pdlg.querySelector('#vlQx').onclick=close; pdlg.addEventListener('close',()=>{ clearTimeout(pT); pdlg.querySelector('#vlQr').textContent=''; }); }
     const box=pdlg.querySelector('#vlQr'), m=pdlg.querySelector('#vlQm'); box.textContent=''; m.textContent='';
@@ -105,6 +107,29 @@
     try{ await window.__mhNeed('qr'); new window.QRCode(box,{text:link,width:240,height:240,colorDark:'#141413',colorLight:'#ffffff',correctLevel:window.QRCode.CorrectLevel.L}); }
     catch(_){ m.textContent='לא הצלחתי ליצור את הקוד. בדוק חיבור לאינטרנט ונסה שוב.'; return; }
     clearTimeout(pT); pT=setTimeout(()=>{ if(pdlg.open) pdlg.close(); },60000);
+  }
+  /* scanning the code inside the installed app itself (an iPhone home-screen app does not share Safari's memory) */
+  let cam=null, camT=0;
+  function stopCam(){ clearTimeout(camT); if(cam){ cam.getTracks().forEach(t=>t.stop()); cam=null; } const b=document.getElementById('vlCam'); if(b) b.hidden=true; }
+  async function scan(msg){
+    if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){ msg.textContent='במכשיר הזה אין גישה למצלמה מתוך מהדק.'; return; }
+    msg.textContent='פותח מצלמה…';
+    try{ await window.__mhNeed('jsqr'); }catch(_){ msg.textContent='לא הצלחתי לטעון את קורא הקודים. בדוק חיבור לאינטרנט.'; return; }
+    try{ cam=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'},audio:false}); }
+    catch(_){ msg.textContent='לא התקבלה הרשאה למצלמה. אפשר לאשר אותה בהגדרות של הטלפון ולנסות שוב.'; return; }
+    const box=document.getElementById('vlCam'), v=document.getElementById('vlVid'); box.hidden=false; v.srcObject=cam; try{ await v.play(); }catch(_){}
+    msg.textContent='מכוונים את המצלמה לקוד שעל מסך המחשב (במחשב: שכר ← חיבור מכשיר נוסף).';
+    const c=document.createElement('canvas'), g=c.getContext('2d',{willReadFrequently:true});
+    const tick=async()=>{ if(!cam) return;
+      if(v.videoWidth){ const w=Math.min(800,v.videoWidth), h=Math.round(v.videoHeight*w/v.videoWidth); c.width=w; c.height=h; g.drawImage(v,0,0,w,h);
+        const r=window.jsQR(g.getImageData(0,0,w,h).data,w,h,{inversionAttempts:'dontInvert'});
+        const m=r&&/#pair=([^\s]+)/.exec(r.data||'');
+        if(m){ stopCam(); const t=decodeURIComponent(m[1]); msg.textContent='בודק…'; const ok=await check(t);
+          if(ok==='bad'||ok==='noaccess'){ msg.textContent='הקוד לא תקין או שפג תוקפו. צור קוד חדש במחשב ונסה שוב.'; return; }
+          keep(t); try{ if(navigator.storage&&navigator.storage.persist) await navigator.storage.persist(); }catch(_){}
+          msg.textContent='מחובר! מהדק נטען מחדש…'; setTimeout(()=>location.reload(),700); return; } }
+      camT=setTimeout(tick,180); };
+    tick();
   }
   /* arriving from the QR code */
   async function fromPair(){
