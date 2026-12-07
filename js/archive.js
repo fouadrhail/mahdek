@@ -237,7 +237,7 @@
   { const b=$('toArc'); if(b) b.onclick=()=>{ const fs=window.__mhMerge&&window.__mhMerge.files?window.__mhMerge.files():[]; if(!fs.length) return; inbox={files:fs,opt:{src:'upload'}}; location.hash='arc'; open(); }; }
   /* payroll assigns a payslip to an employee after it was saved */
   async function setMeta(coId,item,patch){ if(item.pending){ const all=await qAll(); const it=all.find(y=>y.id===item.id); if(it){ Object.assign(it.meta,patch); await qPut(it); await refreshPending(); } draw(); return; } return change(coId,item,patch,'ארכיון: '+(patch.name||item.name)); }
-  window.__mhArc={open,addFiles,fromMail,flush,itemsOf:id=>local(id).items,pending:()=>pendingList,pull,openItem,viewItem,setMeta};
+  window.__mhArc={open,addFiles,fromMail,flush,itemsOf:id=>local(id).items,pending:()=>pendingList,pull,openItem,viewItem,setMeta,remove:async(coId,item)=>{ if(item.pending){ await qDel(item.id); await refreshPending(); draw(); return; } await removeItem(coId,item); }};
   refreshPending().then(()=>{ if(pendingList.length) flush(); });
   if(location.hash==='#arc') open();
 })();

@@ -301,6 +301,13 @@
     const sl=el('label','ar-pick dark-out'); const si=el('input'); si.type='file'; si.hidden=true; si.multiple=true; si.accept='.pdf,application/pdf,image/*';
     si.onchange=()=>{ if(si.files.length) uploadSlips([...si.files],c,mk); si.value=''; }; sl.appendChild(si); sl.appendChild(el('span',null,'העלאת תלושים (מתפצלים לפי עובד)'));
     row.append(sl,pick('צילום מסמך',true),pick('העלאת מסמך',false)); dk.appendChild(row);
+    const dz=el('div','lb-drop ar-drop'); dz.tabIndex=0; dz.setAttribute('role','note'); dz.textContent='אפשר גם לגרור לכאן קבצים: קובץ תלושים מתפצל לפי עובד, וכל מסמך אחר נשמר לחודש';
+    dz.addEventListener('dragover',e=>{ e.preventDefault(); dz.classList.add('drag'); }); dz.addEventListener('dragleave',()=>dz.classList.remove('drag'));
+    dz.addEventListener('drop',async e=>{ e.preventDefault(); dz.classList.remove('drag'); const fs=[...(e.dataTransfer&&e.dataTransfer.files||[])]; if(!fs.length) return;
+      const slips=[], other=[]; for(const f of fs){ (await looksSlip(f)?slips:other).push(f); }
+      if(other.length&&window.__mhArc) await window.__mhArc.addFiles(other,{coId:c.id,src:'payroll',cat:'שכר',month:mk});
+      if(slips.length) await uploadSlips(slips,c,mk); else drawMonth(); });
+    dk.appendChild(dz);
     const sst=el('p','sub'); sst.id='pySlipSt'; sst.setAttribute('role','status'); sst.textContent=slipMsg; dk.appendChild(sst);
     const md=docs.filter(x=>x.month===curMonth);
     if(md.length){ const names=empNames(c); const ul=el('ul','py-dl'); md.forEach(x=>{ const li=el('li'); const b=el('button','py-btn',x.pending?'ממתין לסנכרון':'צפייה'); b.type='button'; b.disabled=!!x.pending; b.onclick=()=>window.__mhArc.viewItem(x);
@@ -308,7 +315,9 @@
       /* a payslip whose name was not found: choose the employee by hand */
       if(x.slip&&!x.emp&&names.length){ const se=el('select'); se.setAttribute('aria-label','שיוך התלוש לעובד'); [['','שיוך לעובד…'],...names.map(n=>[n,n])].forEach(([v,t])=>{ const o=el('option',null,t); o.value=v; se.appendChild(o); });
         se.onchange=async()=>{ if(!se.value) return; await window.__mhArc.setMeta(c.id,x,{emp:se.value,name:'תלוש '+se.value+' '+monthLabel(x.month)}); drawMonth(); }; li.appendChild(se); }
-      li.appendChild(b); ul.appendChild(li); }); dk.appendChild(ul); }
+      const del=el('button','py-btn','מחיקה'); del.type='button'; let armed=false; del.title='מחיקת הקובץ מהארכיון ומכל המכשירים';
+      del.onclick=async()=>{ if(!armed){ armed=true; del.textContent='ללחוץ שוב'; setTimeout(()=>{ armed=false; del.textContent='מחיקה'; },4000); return; } del.disabled=true; await window.__mhArc.remove(c.id,x); drawMonth(); };
+      li.append(b,del); ul.appendChild(li); }); dk.appendChild(ul); }
     else dk.appendChild(el('p','sub','עוד אין מסמכים לחודש הזה: תלושים, דוחות נוכחות, טפסים. מה שמצלמים כאן נשמר בארכיון של החברה ומופיע בכל מכשיר.'));
     box.appendChild(dk);
     const fixed=Object.values(c.fixed||{}).sort((a,b)=>String(a.who).localeCompare(String(b.who),'he'));
@@ -393,7 +402,7 @@
           const m=MA.slipMonth(g.month)||mk, who=reg(g.name,m);
           const nm=who?'תלוש '+who+' '+monthLabel(m):'תלוש ללא שם '+f.name.replace(/\.[^.]+$/,'')+' עמוד '+(g.pages[0]+1);
           months.add(m); await R.addFiles([new File([await out.save()],nm+'.pdf',{type:'application/pdf'})],{coId:c.id,src:'payroll',cat:'שכר',month:m,name:nm,emp:who,slip:true,net:g.net}); who?ok++:none++; }
-      }catch(_){ say('לא הצלחתי לקרוא את '+f.name+'.'); }
+      }catch(e){ say('לא הצלחתי לקרוא את '+f.name+' ('+(e&&e.message||'שגיאה')+'). נסה לרענן את מהדק ולהעלות שוב.'); }
     }
     if(added.length) touch(c);
     if(months.size===1){ curMonth=[...months][0]; }
