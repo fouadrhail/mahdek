@@ -138,14 +138,24 @@
     const mk=MA.majorityMonth(((r&&r.people)||[]).flatMap(p=>p.rows.map(x=>x.date)))||'';
     const [y,m]=mk.split('-'); window.__mhArc.addFiles([f],{coId:c.id,src:'payroll',cat:'שכר',month:mk||undefined,name:'נוכחות '+c.name+(m?' '+(+m)+'-'+y:'')+' '+f.name.replace(/\.[^.]+$/,'')});
   }
+  /* a payslips PDF dropped where the attendance report goes: it is sent to the payslips, split per employee */
+  async function looksSlip(f){
+    if(!(/\.pdf$/i.test(f.name)||f.type==='application/pdf')) return false;
+    try{ await window.__mhNeed('pdfjs'); const pdf=await window.pdfjsLib.getDocument({data:new Uint8Array(await f.arrayBuffer())}).promise;
+      const t=(await (await pdf.getPage(1)).getTextContent()).items.map(x=>x.str).join(' ');
+      return /תלוש\s*(?:שכר|משכורת)|שכר\s*נטו|נטו\s*לתשלום|רכש\s*שולת|וטנ\s*רכש/.test(t); }catch(_){ return false; }
+  }
   async function readFiles(files){
-    const out=$('pyOut'); out.textContent='קורא את הקובץ…'; const sheets=[];
-    for(const f of files){
+    const out=$('pyOut'); out.textContent='קורא את הקובץ…'; const sheets=[], slips=[];
+    for(const f of files){ if(await looksSlip(f)){ slips.push(f); continue; }
       const before=sheets.length;
       await readOne(f,sheets);
       archiveSrc(f,{people:sheets.slice(before).flatMap(s=>s.people||[])});
     }
-    finish(sheets);
+    if(slips.length){ const c=company(); const now=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jerusalem',year:'numeric',month:'2-digit'}).format(new Date()).slice(0,7);
+      if(!sheets.length) out.textContent='זה קובץ תלושים, לא דוח נוכחות. מהדק מפצל אותו לפי עובד ושומר כל תלוש אצל העובד שלו, בחודש שבתלוש (למטה, ב"מסמכי שכר").';
+      await uploadSlips(slips,c,curMonth||now); const m=$('pyMonth'); if(m&&!sheets.length) m.scrollIntoView({behavior:'smooth',block:'start'}); }
+    if(sheets.length) finish(sheets);
   }
   async function readOne(f,sheets){
     if(/^image\//.test(f.type)){ const out=$('pyOut'); if(out) out.textContent='קורא את הצילום… (בפעם הראשונה זה לוקח כחצי דקה)';
@@ -363,7 +373,7 @@
   async function uploadSlips(files,c,mk,forWho){
     const M=window.__mh2, R=window.__mhArc; const st=()=>$('pySlipSt'); const say=t=>{ slipMsg=t; const s=st(); if(s) s.textContent=t; };
     if(!M||!R||!M.slipSplit){ say('המנוע של מהדק לא נטען. רענן ונסה שוב.'); return; }
-    const names=empNames(c); let ok=0, none=0; const added=[];
+    const names=empNames(c); let ok=0, none=0; const added=[], months=new Set();
     /* the employee of a payslip: someone already known, or a new name that is added to the company's employees */
     const reg=(name,m)=>{ if(forWho) return forWho; const hit=MA.matchEmp(name,names); if(hit) return hit; const n=MA.safeName(name); if(!n||!/[א-תA-Za-z]{2}/.test(n)) return '';
       c.staff=c.staff||{}; c.staff[n]={who:n,since:m,from:'תלוש',at:new Date().toISOString()}; names.push(n); added.push(n); return n; };
@@ -382,10 +392,11 @@
           const out=await PDFLib.PDFDocument.create(); (await out.copyPages(doc,g.pages)).forEach(p=>out.addPage(p));
           const m=MA.slipMonth(g.month)||mk, who=reg(g.name,m);
           const nm=who?'תלוש '+who+' '+monthLabel(m):'תלוש ללא שם '+f.name.replace(/\.[^.]+$/,'')+' עמוד '+(g.pages[0]+1);
-          await R.addFiles([new File([await out.save()],nm+'.pdf',{type:'application/pdf'})],{coId:c.id,src:'payroll',cat:'שכר',month:m,name:nm,emp:who,slip:true,net:g.net}); who?ok++:none++; }
+          months.add(m); await R.addFiles([new File([await out.save()],nm+'.pdf',{type:'application/pdf'})],{coId:c.id,src:'payroll',cat:'שכר',month:m,name:nm,emp:who,slip:true,net:g.net}); who?ok++:none++; }
       }catch(_){ say('לא הצלחתי לקרוא את '+f.name+'.'); }
     }
     if(added.length) touch(c);
+    if(months.size===1){ curMonth=[...months][0]; }
     say((added.length?'נוספו עובדים חדשים מהתלושים: '+added.join(', ')+'. ':'')+(ok?ok+' תלושים שויכו לעובדים':'')+(ok&&none?' · ':'')+(none?none+' בלי עובד מתאים – אפשר לשייך ידנית ברשימת המסמכים':'')+(ok||none?'. הם נשמרים בארכיון של החברה ומופיעים בכל מכשיר.':''));
     drawMonth();
   }

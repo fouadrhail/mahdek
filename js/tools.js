@@ -1287,9 +1287,14 @@
         m=l.match(/שם\s*משפחה\s*[:\-–]?\s*([א-ת'"׳״\-]+)/); if(m&&!last) last=m[1];
       }
       if(first||last) return (first+' '+last).trim();
+      /* "לכבוד" and the name a few lines below it, often on the same line as the next field ("חלאוי פאדי מחלקה: 000") */
+      const NOTNAME=/בסיס|השכר|משרה|פרטים|אישיים|דרוג|תושב|יחידה|ישוב|לכבוד|נתונים|תשלום|\?/;
+      const okName=v=>v&&v.split(' ').length>=2&&!NOTNAME.test(v);
       for(let k=0;k<lines.length;k++){
         const m=lines[k].match(/לכבוד\s*[:\-–]?\s*(.*)$/);
-        if(m){ let v=cleanName(m[1]); if(!v&&lines[k+1]) v=cleanName(lines[k+1]); if(v) return v; }
+        if(m){ let v=cleanName(m[1]); if(okName(v)) return v;
+          for(let j=k+1;j<=Math.min(lines.length-1,k+5);j++){ v=cleanName(' '+lines[j].split(/[:：]/)[0]); if(okName(v)) return v; }
+          v=lines[k+1]?cleanName(lines[k+1]):''; if(v&&!NOTNAME.test(v)) return v; }
       }
       return '';
     }

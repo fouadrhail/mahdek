@@ -85,12 +85,19 @@
   }
   /* which employee a payslip belongs to: the same words in any order ("כהן משה" = "משה כהן"), or every word of the shorter name */
   const words=n=>String(n||'').replace(/[‎‏'"׳״`.\-_,()]/g,' ').replace(/\s+/g,' ').trim().split(' ').filter(w=>w.length>1);
+  /* spelling varies between the attendance system and the payslip (חמזה / חמזי, מרון / מארון, מסי / מיס): compare without א ו י, final letters as regular ones, one letter apart at most */
+  const FIN={'ך':'כ','ם':'מ','ן':'נ','ף':'פ','ץ':'צ'};
+  const core=w=>w.replace(/[ךםןףץ]/g,c=>FIN[c]).replace(/[אוי]/g,'');
+  function near(a,b){ if(a===b) return true; const x=core(a), y=core(b); if(x===y) return x.length>=2; if(Math.min(x.length,y.length)<3) return false;
+    if(Math.abs(x.length-y.length)>1) return false; let i=0,j=0,d=0; while(i<x.length&&j<y.length){ if(x[i]===y[j]){ i++; j++; continue; } if(++d>1) return false; if(x.length>y.length) i++; else if(y.length>x.length) j++; else { i++; j++; } } return d+(x.length-i)+(y.length-j)<=1; }
   function matchEmp(name,list){
     const a=words(name); if(!a.length) return '';
     let best='', score=0;
-    (list||[]).forEach(c=>{ const b=words(c); if(!b.length) return; const A=new Set(a), B=new Set(b);
-      const common=[...A].filter(w=>B.has(w)).length, small=Math.min(A.size,B.size);
-      const s=common===A.size&&common===B.size?3:common>=small&&small>=2?2:common>=1&&small===1&&common===1?1:0;
+    (list||[]).forEach(c=>{ const b=words(c); if(!b.length) return; const A=[...new Set(a)], B=[...new Set(b)];
+      const exact=A.filter(w=>B.includes(w)).length;
+      const used=new Set(); let fuzzy=0; A.forEach(w=>{ const k=B.findIndex((v,ix)=>!used.has(ix)&&near(w,v)); if(k>=0){ used.add(k); fuzzy++; } });
+      const small=Math.min(A.length,B.length);
+      const s=exact===A.length&&exact===B.length?4:exact>=small&&small>=2?3:fuzzy>=small&&small>=2?2:exact===1&&small===1?1:0;
       if(s>score){ score=s; best=c; } });
     return score>=2||(score===1&&words(name).length===1)?best:'';
   }

@@ -98,3 +98,17 @@ test('net pay from payslip lines', () => {
   assert.equal(A.slipNet(['ברוטו 5000.00']), '');
   assert.equal(A.slipNet(['נטו: 4,450.10 ש"ח']), 4450.1);
 });
+
+test('payslip names spelled differently from the attendance file (Roses, November 2026)', () => {
+  const list = ['המסה חמזה', 'כיוף דאנה', 'לורין פרו', 'מסי דאהר', 'מריה מרון', 'רים רוחאנא'];
+  assert.equal(A.matchEmp('חמזי המסה', list), 'המסה חמזה');
+  assert.equal(A.matchEmp('דאהר מיס', list), 'מסי דאהר');
+  assert.equal(A.matchEmp('מארון מריה', list), 'מריה מרון');
+  assert.equal(A.matchEmp('פרו לורין', list), 'לורין פרו');
+  assert.equal(A.matchEmp('רוחאנא רים', list), 'רים רוחאנא');
+  assert.equal(A.matchEmp('כיוף דאנה', list), 'כיוף דאנה');
+  /* different people stay apart */
+  assert.equal(A.matchEmp('חלאוי דיאנה', list), '');
+  assert.equal(A.matchEmp('כיוף ניבל', list), '');
+  assert.equal(A.matchEmp('חלאוי פאדי', list), '');
+});
