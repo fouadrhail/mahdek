@@ -73,3 +73,20 @@ test('attendance from OCR lines', () => {
   assert.equal(p[0].rows[1].outM, 6 * 60 + 1440);
   assert.equal(A.majorityMonth(p[0].rows.map(r => r.date)), '2026-03');
 });
+
+test('a payslip finds its employee', () => {
+  const list = ['המסה חמזה', 'כיוף דאנה', 'לורין פרו', 'מסי דאהר'];
+  assert.equal(A.matchEmp('חמזה המסה', list), 'המסה חמזה');
+  assert.equal(A.matchEmp('דאנה כיוף', list), 'כיוף דאנה');
+  assert.equal(A.matchEmp('לורין', list), 'לורין פרו');
+  assert.equal(A.matchEmp('משה כהן', list), '');
+  assert.equal(A.matchEmp('', list), '');
+});
+
+test('the month printed on a payslip', () => {
+  assert.equal(A.slipMonth('11-2026'), '2026-11');
+  assert.equal(A.slipMonth('3-26'), '2026-03');
+  assert.equal(A.slipMonth('נובמבר 2026'), '2026-11');
+  assert.equal(A.slipMonth('מרס 2026'), '2026-03');
+  assert.equal(A.slipMonth(''), '');
+});

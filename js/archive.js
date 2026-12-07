@@ -55,20 +55,20 @@
       const w={id:'d'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),orig:f0.name||'מסמך',status:'קורא את המסמך…',coId};
       working.push(w); draw();
       const f=await compress(f0);
-      const r=await read(f);
+      const r=opt.name?null:await read(f);
       const ext=A.extOf(f.name)||(f.type==='image/jpeg'?'jpg':f.type==='application/pdf'?'pdf':'')||'bin';
       const date=r&&r.date||'', mk=opt.month||A.monthOf(date,thisMonth());
       const name=opt.name?A.safeName(opt.name):A.docName({date,label:r&&r.label,total:r&&r.total,orig:f0.name});
       const meta={id:w.id,coId,name,ext,size:f.size,mime:f.type||'',type:r&&r.type||'',cat:opt.cat||A.category(r&&r.type,opt.src),date,total:r&&r.total!==''&&r?String(A.amountTxt(r.total)):'',
-        sup:r&&r.sup||'',num:r&&r.num||'',month:mk,src:opt.src||'upload',dev:device(),at:nowIso(),check:opt.name||!kindOf(f)?false:(!r||!!r.low),orig:f0.name||''};
+        sup:r&&r.sup||'',num:r&&r.num||'',month:mk,src:opt.src||'upload',dev:device(),at:nowIso(),check:opt.name||!kindOf(f)?false:(!r||!!r.low),orig:f0.name||'',emp:opt.emp||'',slip:!!opt.slip};
       try{ await qPut({id:w.id,coId,blob:f,meta}); }catch(_){ w.status='לא הצלחתי לשמור במכשיר הזה'; draw(); continue; }
       working=working.filter(x=>x!==w);
     }
     await refreshPending(); draw(); flush();
   }
-  let flushing=false;
+  let flushing=false, again=false;
   async function flush(){
-    if(flushing) return; const list=await qAll(); await refreshPending(list);
+    if(flushing){ again=true; return; } const list=await qAll(); await refreshPending(list);
     if(!list.length||!V()||!V().hasKey()) return; flushing=true;
     try{ if(window.__mhPay&&window.__mhPay.pull) await window.__mhPay.pull(); }catch(_){}  /* a company added before the key was connected reaches the repo too */
     try{
@@ -83,7 +83,7 @@
         await qDel(x.id); await refreshPending(); draw();
         if(window.__mhPay&&window.__mhPay.docsChanged) window.__mhPay.docsChanged(m.coId);
       }
-    } finally{ flushing=false; await refreshPending(); draw(); }
+    } finally{ flushing=false; await refreshPending(); draw(); if(again){ again=false; setTimeout(flush,50); } }
   }
   let pendingList=[];
   async function refreshPending(list){ pendingList=list||await qAll(); if(V()) V().setPending(pendingList.length); }
@@ -192,7 +192,9 @@
   /* from the mailbox: the files wait here until a company is chosen (the sender's name picks one when it matches) */
   function fromMail(files,client){ const g=cos().find(c=>client&&(String(client).includes(c.name)||c.name.includes(String(client)))); inbox={files,opt:{src:'mail',guess:g&&g.id}}; location.hash='arc'; open(); }
   { const b=$('toArc'); if(b) b.onclick=()=>{ const fs=window.__mhMerge&&window.__mhMerge.files?window.__mhMerge.files():[]; if(!fs.length) return; inbox={files:fs,opt:{src:'upload'}}; location.hash='arc'; open(); }; }
-  window.__mhArc={open,addFiles,fromMail,flush,itemsOf:id=>local(id).items,pending:()=>pendingList,pull,openItem};
+  /* payroll assigns a payslip to an employee after it was saved */
+  async function setMeta(coId,item,patch){ if(item.pending){ const all=await qAll(); const it=all.find(y=>y.id===item.id); if(it){ Object.assign(it.meta,patch); await qPut(it); await refreshPending(); } draw(); return; } return change(coId,item,patch,'ארכיון: '+(patch.name||item.name)); }
+  window.__mhArc={open,addFiles,fromMail,flush,itemsOf:id=>local(id).items,pending:()=>pendingList,pull,openItem,setMeta};
   refreshPending().then(()=>{ if(pendingList.length) flush(); });
   if(location.hash==='#arc') open();
 })();

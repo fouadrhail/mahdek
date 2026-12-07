@@ -288,19 +288,37 @@
     const mk=curMonth; const pick=(label,cap)=>{ const l=el('label','ar-pick'+(cap?' cam':'')); const i=el('input'); i.type='file'; i.hidden=true; if(cap){ i.accept='image/*'; i.setAttribute('capture','environment'); } else i.multiple=true;
       i.onchange=()=>{ if(i.files.length&&window.__mhArc) window.__mhArc.addFiles([...i.files],{coId:c.id,src:'payroll',cat:'שכר',month:mk}); i.value=''; setTimeout(drawMonth,300); };
       l.appendChild(i); l.appendChild(el('span',null,label)); return l; };
-    row.append(pick('צילום מסמך',true),pick('העלאת מסמך',false)); dk.appendChild(row);
+    const sl=el('label','ar-pick dark-out'); const si=el('input'); si.type='file'; si.hidden=true; si.multiple=true; si.accept='.pdf,application/pdf,image/*';
+    si.onchange=()=>{ if(si.files.length) uploadSlips([...si.files],c,mk); si.value=''; }; sl.appendChild(si); sl.appendChild(el('span',null,'העלאת תלושים (מתפצלים לפי עובד)'));
+    row.append(sl,pick('צילום מסמך',true),pick('העלאת מסמך',false)); dk.appendChild(row);
+    const sst=el('p','sub'); sst.id='pySlipSt'; sst.setAttribute('role','status'); sst.textContent=slipMsg; dk.appendChild(sst);
     const md=docs.filter(x=>x.month===curMonth);
-    if(md.length){ const ul=el('ul','py-dl'); md.forEach(x=>{ const li=el('li'); const b=el('button','py-btn',x.pending?'ממתין לסנכרון':'פתיחה'); b.type='button'; b.disabled=!!x.pending; b.onclick=()=>window.__mhArc.openItem(x);
-      li.appendChild(el('span',null,x.name)); li.appendChild(b); ul.appendChild(li); }); dk.appendChild(ul); }
+    if(md.length){ const names=empNames(c); const ul=el('ul','py-dl'); md.forEach(x=>{ const li=el('li'); const b=el('button','py-btn',x.pending?'ממתין לסנכרון':'פתיחה'); b.type='button'; b.disabled=!!x.pending; b.onclick=()=>window.__mhArc.openItem(x);
+      li.appendChild(el('span',null,x.name+(x.slip&&x.emp?' · '+x.emp:'')));
+      /* a payslip whose name was not found: choose the employee by hand */
+      if(x.slip&&!x.emp&&names.length){ const se=el('select'); se.setAttribute('aria-label','שיוך התלוש לעובד'); [['','שיוך לעובד…'],...names.map(n=>[n,n])].forEach(([v,t])=>{ const o=el('option',null,t); o.value=v; se.appendChild(o); });
+        se.onchange=async()=>{ if(!se.value) return; await window.__mhArc.setMeta(c.id,x,{emp:se.value,name:'תלוש '+se.value+' '+monthLabel(x.month)}); drawMonth(); }; li.appendChild(se); }
+      li.appendChild(b); ul.appendChild(li); }); dk.appendChild(ul); }
     else dk.appendChild(el('p','sub','עוד אין מסמכים לחודש הזה: תלושים, דוחות נוכחות, טפסים. מה שמצלמים כאן נשמר בארכיון של החברה ומופיע בכל מכשיר.'));
     box.appendChild(dk);
-    const head=el('div','py-acts'); head.appendChild(el('h3',null,'עובדים שאושרו · '+monthLabel(curMonth)));
+    const fixed=Object.values(c.fixed||{}).sort((a,b)=>String(a.who).localeCompare(String(b.who),'he'));
+    const slipOf=who=>md.find(x=>x.slip&&x.emp===who);
+    const slipBtn=who=>{ const d=slipOf(who); if(!d) return null; const b=el('button','py-btn',d.pending?'תלוש (ממתין)':'תלוש'); b.type='button'; b.disabled=!!d.pending; b.title=d.name; b.onclick=()=>window.__mhArc.openItem(d); return b; };
+    const head=el('div','py-acts'); head.appendChild(el('h3',null,'עובדים · '+monthLabel(curMonth)));
     head.appendChild(el('span','sp'));
+    const addF=el('button','py-btn','+ עובד בשכר קבוע'); addF.type='button'; head.appendChild(addF);
     box.appendChild(head);
-    if(!(c.months&&c.months[curMonth]&&Object.keys(c.months[curMonth].emp||{}).length)){ box.appendChild(el('p','sub','לחודש הזה עוד לא אושר אף עובד. מעלים קובץ נוכחות, בודקים, ולוחצים "אישור ושמירה". כל עובד שמאושר נשמר בחודש שלו, ובסוף מזינים את כולם יחד בתוכנת השכר.')); return; }
-    const list=Object.values(c.months[curMonth].emp).sort((a,b)=>String(a.who).localeCompare(String(b.who),'he'));
+    /* employees on a fixed salary (managers and the like): no hours each month, they stay in every month and get their payslips */
+    const ff=el('div','py-add'); ff.hidden=true; const fn=el('input'); fn.placeholder='שם העובד'; fn.setAttribute('aria-label','שם העובד'); const fr=el('input'); fr.placeholder='תפקיד או הערה (לא חובה)'; fr.setAttribute('aria-label','תפקיד או הערה');
+    const fo=el('button','py-btn dark','הוספה'); fo.type='button'; const fx=el('button','py-btn','ביטול'); fx.type='button'; ff.append(fn,fr,fo,fx); box.appendChild(ff);
+    addF.onclick=()=>{ ff.hidden=false; fn.focus(); }; fx.onclick=()=>{ ff.hidden=true; };
+    const addFixed=()=>{ const n=fn.value.trim(); if(!n){ fn.focus(); return; } c.fixed=c.fixed||{}; c.fixed[n]={who:n,note:fr.value.trim(),since:curMonth,at:new Date().toISOString()}; touch(c); drawMonth(); };
+    fo.onclick=addFixed; fn.onkeydown=e=>{ if(e.key==='Enter') addFixed(); };
+    const has=c.months&&c.months[curMonth]&&Object.keys(c.months[curMonth].emp||{}).length;
+    if(!has&&!fixed.length){ box.appendChild(el('p','sub','לחודש הזה עוד לא אושר אף עובד. מעלים קובץ נוכחות, בודקים, ולוחצים "אישור ושמירה". עובדים בשכר קבוע (מנהלים וכד׳) מוסיפים פעם אחת ב"+ עובד בשכר קבוע", והם מופיעים בכל חודש.')); return; }
+    const list=has?Object.values(c.months[curMonth].emp).sort((a,b)=>String(a.who).localeCompare(String(b.who),'he')):[];
     const rest=list.some(x=>x.rest>0); const C=[['reg','100%'],['ot125','125%'],['ot150','150%'],...(rest?[['rest','מנוחה']]:[]),['total','סה״כ שעות']];
-    box.appendChild(el('p','sub',list.length+' עובדים אושרו לחודש הזה. המספרים בשעות עשרוניות, מוכנים להזנה בתוכנת השכר.'));
+    box.appendChild(el('p','sub',[list.length?list.length+' עובדים אושרו לחודש הזה, בשעות עשרוניות, מוכנים להזנה בתוכנת השכר':'',fixed.length?fixed.length+' בשכר קבוע':''].filter(Boolean).join(' · ')+'.'));
     const w=el('div','py-tbl'), t=el('table'), hr=el('tr'); ['עובד','ימי עבודה',...C.map(x=>x[1]),'אושר',''].forEach(x=>hr.appendChild(el('th',null,x))); t.appendChild(hr);
     const all={reg:0,ot125:0,ot150:0,rest:0,total:0}; let dd=0;
     list.forEach(x=>{ const tr=el('tr'); tr.appendChild(el('td',null,x.who+(x.own?' · חישוב מיוחד':'')+(x.edited?' · נערך':''))); tr.appendChild(el('td',null,String(x.days)));
@@ -309,16 +327,48 @@
       const rm=el('button','py-btn','הסרה'); rm.type='button'; let armed=false;
       rm.onclick=()=>{ if(!armed){ armed=true; rm.textContent='ללחוץ שוב'; setTimeout(()=>{ armed=false; rm.textContent='הסרה'; },4000); return; }
         delete c.months[curMonth].emp[x.who]; c.gone=c.gone||{}; c.gone[curMonth+'|'+x.who]=new Date().toISOString(); touch(c); drawMonth(); if(results&&results.people&&results.people.some(q=>q.who===x.who)) drawResults(); };
-      const td=el('td'); td.style.whiteSpace='nowrap'; td.append(op,document.createTextNode(' '),rm); tr.appendChild(td); t.appendChild(tr);
+      const td=el('td'); td.style.whiteSpace='nowrap'; const sb=slipBtn(x.who); if(sb) td.append(sb,document.createTextNode(' ')); td.append(op,document.createTextNode(' '),rm); tr.appendChild(td); t.appendChild(tr);
       for(const k in all) all[k]+=x[k]||0; dd+=x.days; });
-    const tot=el('tr','tot'); tot.appendChild(el('td',null,'סה״כ')); tot.appendChild(el('td',null,String(dd))); C.forEach(([k])=>tot.appendChild(el('td',null,d2(all[k])))); tot.append(el('td'),el('td')); t.appendChild(tot);
+    if(list.length){ const tot=el('tr','tot'); tot.appendChild(el('td',null,'סה״כ')); tot.appendChild(el('td',null,String(dd))); C.forEach(([k])=>tot.appendChild(el('td',null,d2(all[k])))); tot.append(el('td'),el('td')); t.appendChild(tot); }
+    fixed.forEach(x=>{ const tr=el('tr','fixed'); tr.appendChild(el('td',null,x.who+' · שכר קבוע'+(x.note?' · '+x.note:''))); tr.appendChild(el('td',null,'—')); C.forEach(()=>tr.appendChild(el('td',null,'—'))); tr.appendChild(el('td',null,''));
+      const rm=el('button','py-btn','הסרה מהקבועים'); rm.type='button'; let armed=false;
+      rm.onclick=()=>{ if(!armed){ armed=true; rm.textContent='ללחוץ שוב'; setTimeout(()=>{ armed=false; rm.textContent='הסרה מהקבועים'; },4000); return; } delete c.fixed[x.who]; touch(c); drawMonth(); };
+      const td=el('td'); td.style.whiteSpace='nowrap'; const sb=slipBtn(x.who); if(sb) td.append(sb,document.createTextNode(' ')); td.appendChild(rm); tr.appendChild(td); t.appendChild(tr); });
     w.appendChild(t); box.appendChild(w);
     const acts=el('div','py-acts'); const x=el('button','py-btn dark','ייצוא החודש לאקסל'); x.type='button';
     x.onclick=async()=>{ try{ await window.__mhNeed('xlsx'); }catch(_){ return; }
-      const rows=[['עובד','ימי עבודה',...C.map(x=>x[1])]]; list.forEach(e=>rows.push([e.who,e.days,...C.map(([k])=>dec(e[k]||0))])); rows.push(['סה״כ',dd,...C.map(([k])=>dec(all[k]))]);
+      const rows=[['עובד','ימי עבודה',...C.map(x=>x[1])]]; list.forEach(e=>rows.push([e.who,e.days,...C.map(([k])=>dec(e[k]||0))])); if(list.length) rows.push(['סה״כ',dd,...C.map(([k])=>dec(all[k]))]);
+      fixed.forEach(e=>rows.push([e.who+' (שכר קבוע)','',...C.map(()=>'')]));
       const wb=XLSX.utils.book_new(), ws=XLSX.utils.aoa_to_sheet(rows); ws['!views']=[{RTL:true}]; XLSX.utils.book_append_sheet(wb,ws,'שכר '+monthLabel(curMonth).replace('/','-'));
       XLSX.writeFile(wb,'שכר '+monthLabel(curMonth).replace('/','-')+' – '+c.name+'.xlsx'); };
     acts.appendChild(x); box.appendChild(acts);
+  }
+  /* everyone a payslip can belong to: approved in any month, and the fixed-salary employees */
+  let slipMsg='';
+  function empNames(c){ const s=new Set(Object.keys(c.fixed||{})); Object.values(c.months||{}).forEach(m=>Object.keys((m&&m.emp)||{}).forEach(w=>s.add(w))); return [...s].sort((a,b)=>a.localeCompare(b,'he')); }
+  /* one or more payslip files: split per employee, each payslip saved to the archive under its employee and month */
+  async function uploadSlips(files,c,mk){
+    const M=window.__mh2, R=window.__mhArc; const st=()=>$('pySlipSt'); const say=t=>{ slipMsg=t; const s=st(); if(s) s.textContent=t; };
+    if(!M||!R||!M.slipSplit){ say('המנוע של מהדק לא נטען. רענן ונסה שוב.'); return; }
+    const names=empNames(c); let ok=0, none=0;
+    for(const f of files){
+      try{
+        if(/^image\//.test(f.type)){ say('קורא את הצילום… (בפעם הראשונה כחצי דקה)'); let info={};
+          try{ const det=await M.detect(f,'image'); info=M.slipInfo(det&&det.ev&&det.ev.lines||[]); }catch(_){}
+          const who=MA.matchEmp(info.name,names), m=MA.slipMonth(info.month)||mk, label=who||info.name||'';
+          const nm=label?'תלוש '+label+' '+monthLabel(m):'תלוש ללא שם '+f.name.replace(/\.[^.]+$/,'');
+          await R.addFiles([f],{coId:c.id,src:'payroll',cat:'שכר',month:m,name:nm,emp:who,slip:true}); who?ok++:none++; continue; }
+        say('קורא את התלושים ומפצל לפי עובד…');
+        const groups=await M.slipSplit(f); const doc=await PDFLib.PDFDocument.load(await f.arrayBuffer(),{ignoreEncryption:true});
+        for(const g of groups){
+          const out=await PDFLib.PDFDocument.create(); (await out.copyPages(doc,g.pages)).forEach(p=>out.addPage(p));
+          const who=MA.matchEmp(g.name,names), m=MA.slipMonth(g.month)||mk, label=who||g.name||'';
+          const nm=label?'תלוש '+label+' '+monthLabel(m):'תלוש ללא שם '+f.name.replace(/\.[^.]+$/,'')+' עמוד '+(g.pages[0]+1);
+          await R.addFiles([new File([await out.save()],nm+'.pdf',{type:'application/pdf'})],{coId:c.id,src:'payroll',cat:'שכר',month:m,name:nm,emp:who,slip:true}); who?ok++:none++; }
+      }catch(_){ say('לא הצלחתי לקרוא את '+f.name+'.'); }
+    }
+    say((ok?ok+' תלושים שויכו לעובדים':'')+(ok&&none?' · ':'')+(none?none+' בלי עובד מתאים – אפשר לשייך ידנית ברשימת המסמכים':'')+(ok||none?'. הם נשמרים בארכיון של החברה ומופיעים בכל מכשיר.':''));
+    drawMonth();
   }
   const H2m=v=>Math.max(0,Math.round((parseFloat(String(v).replace(',','.'))||0)*60));
   function reopen(who){ const d=[...document.querySelectorAll('#pyOut details.py-emp')].find(x=>x.dataset.who===who); if(d){ d.open=true; d.scrollIntoView({block:'nearest'}); } }

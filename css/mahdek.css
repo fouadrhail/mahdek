@@ -1397,3 +1397,8 @@ footer.ver .mini-stapler{color:#696969}
 .vl-cam{border-radius:16px;overflow:hidden;background:#000;margin:6px 0 10px;aspect-ratio:1}
 .vl-cam video{width:100%;height:100%;object-fit:cover;display:block}
 .vlogin .vl-or{margin:10px 0 8px;font-size:.85rem}
+
+.ar-pick.dark-out{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.py-tbl tr.fixed td{color:var(--muted)}
+.py-tbl tr.fixed td:first-child{color:var(--ink)}
+.py-dl select{min-height:36px;border:1px solid var(--rule);border-radius:10px;background:var(--paper);color:var(--ink);font:inherit}

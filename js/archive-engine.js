@@ -83,5 +83,22 @@
     const n=new Map(); (dates||[]).forEach(d=>{ if(!(d instanceof Date)||isNaN(d)) return; const k=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'); n.set(k,(n.get(k)||0)+1); });
     return [...n].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0]))[0]?.[0]||'';
   }
-  window.MhArc={safeName,extOf,stemOf,monthOf,docName,uniqueName,pathFor,category,mergeIndex,mergeCompanies,attendanceFromLines,majorityMonth,amountTxt};
+  /* which employee a payslip belongs to: the same words in any order ("כהן משה" = "משה כהן"), or every word of the shorter name */
+  const words=n=>String(n||'').replace(/[‎‏'"׳״`.\-_,()]/g,' ').replace(/\s+/g,' ').trim().split(' ').filter(w=>w.length>1);
+  function matchEmp(name,list){
+    const a=words(name); if(!a.length) return '';
+    let best='', score=0;
+    (list||[]).forEach(c=>{ const b=words(c); if(!b.length) return; const A=new Set(a), B=new Set(b);
+      const common=[...A].filter(w=>B.has(w)).length, small=Math.min(A.size,B.size);
+      const s=common===A.size&&common===B.size?3:common>=small&&small>=2?2:common>=1&&small===1&&common===1?1:0;
+      if(s>score){ score=s; best=c; } });
+    return score>=2||(score===1&&words(name).length===1)?best:'';
+  }
+  /* the month printed on a payslip ("11-2026", "נובמבר 2026") as 2026-11 */
+  const HMON=['ינואר','פברואר','מרץ','אפריל','מאי','יוני','יולי','אוגוסט','ספטמבר','אוקטובר','נובמבר','דצמבר'];
+  function slipMonth(m){ m=String(m||'').replace('מרס','מרץ'); let x=/^(\d{1,2})-(\d{4}|\d{2})$/.exec(m);
+    if(x){ const y=x[2].length===2?'20'+x[2]:x[2]; return y+'-'+String(+x[1]).padStart(2,'0'); }
+    x=/^(\S+)\s+(\d{4})$/.exec(m); if(x){ const i=HMON.indexOf(x[1]); if(i>=0) return x[2]+'-'+String(i+1).padStart(2,'0'); }
+    return ''; }
+  window.MhArc={safeName,extOf,stemOf,monthOf,docName,uniqueName,pathFor,category,mergeIndex,mergeCompanies,attendanceFromLines,majorityMonth,amountTxt,matchEmp,slipMonth};
 })();
