@@ -100,5 +100,18 @@
     if(x){ const y=x[2].length===2?'20'+x[2]:x[2]; return y+'-'+String(+x[1]).padStart(2,'0'); }
     x=/^(\S+)\s+(\d{4})$/.exec(m); if(x){ const i=HMON.indexOf(x[1]); if(i>=0) return x[2]+'-'+String(i+1).padStart(2,'0'); }
     return ''; }
-  window.MhArc={safeName,extOf,stemOf,monthOf,docName,uniqueName,pathFor,category,mergeIndex,mergeCompanies,attendanceFromLines,majorityMonth,amountTxt,matchEmp,slipMonth};
+  /* net pay printed on a payslip: the amount on the "נטו לתשלום" line (or "שכר נטו" / "סה"כ נטו"), else on the line after it */
+  const MONEY=/(?<![\d.,])(\d{1,3}(?:,\d{3})+(?:\.\d{1,2})?|\d+\.\d{2})(?![\d,])/g;
+  function slipNet(lines){
+    const L=(lines||[]).map(x=>String(x||'').replace(/[‎‏‪-‮]/g,' ').replace(/[״”“]/g,'"'));
+    const tries=[/נטו\s*לתשלום|לתשלום\s*נטו|נטו\s*לבנק|סכום\s*לתשלום/,/שכר\s*נטו|סה"?כ\s*נטו|נטו\s*(?:ב)?ש"?ח/,/(^|\s)נטו(\s|$|:)/];
+    for(const re of tries){
+      for(let i=0;i<L.length;i++){ if(!re.test(L[i])||/ברוטו/.test(L[i])) continue;
+        const pick=t=>{ const m=[...t.matchAll(MONEY)].map(x=>Number(x[1].replace(/,/g,''))).filter(n=>n>0&&n<1e6); return m.length?m[0]:null; };
+        const after=L[i].slice(L[i].search(re)); let v=pick(after); if(v==null) v=pick(L[i]); if(v==null&&L[i+1]) v=pick(L[i+1]);
+        if(v!=null) return v; }
+    }
+    return '';
+  }
+  window.MhArc={safeName,extOf,stemOf,monthOf,docName,uniqueName,pathFor,category,mergeIndex,mergeCompanies,attendanceFromLines,majorityMonth,amountTxt,matchEmp,slipMonth,slipNet};
 })();

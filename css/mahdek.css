@@ -1402,3 +1402,18 @@ footer.ver .mini-stapler{color:#696969}
 .py-tbl tr.fixed td{color:var(--muted)}
 .py-tbl tr.fixed td:first-child{color:var(--ink)}
 .py-dl select{min-height:36px;border:1px solid var(--rule);border-radius:10px;background:var(--paper);color:var(--ink);font:inherit}
+
+.py-tbl td.net{font-weight:600;white-space:nowrap}
+.py-net{margin:8px 2px 0;font-weight:600}
+
+#pyMonth .py-tbl .py-btn{padding:6px 10px;font-size:.85rem;min-height:34px}
+#pyMonth .py-tbl td,#pyMonth .py-tbl th{padding-inline:8px}
+#pyMonth .py-tbl td.acts{white-space:normal}
+#pyMonth .py-tbl td.acts .py-btn{margin:2px 0}
+#pyMonth .py-tbl td:first-child{white-space:normal;min-width:120px}
+#pyMonth .py-tbl td.acts{width:120px;min-width:120px}
+#pyMonth .py-tbl td.acts .py-btn{display:inline-block;float:none;vertical-align:middle}
+#pyMonth .py-tbl td.acts{display:table-cell}
+#pyMonth .py-tbl td.acts{width:150px;min-width:150px}
+#pyMonth .py-tbl td,#pyMonth .py-tbl th{padding-inline:6px}
+#pyMonth .py-tbl td:first-child{min-width:100px}

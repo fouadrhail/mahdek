@@ -1316,7 +1316,7 @@
       return {name:''};
     }
     /* payslips for payroll: one file with many payslips becomes one group of pages per employee (a payslip may run over two pages) */
-    function slipInfo(lines){ const t=(lines||[]).join(' '); const slip=/תלוש|משכורת|ברוטו|ניכויי?ם\s*ממשכורת|שכר\s*נטו/.test(t); return {slip,name:slip?findName(lines||[]):'',month:findMonth(lines||[])}; }
+    function slipInfo(lines){ const t=(lines||[]).join(' '); const slip=/תלוש|משכורת|ברוטו|ניכויי?ם\s*ממשכורת|שכר\s*נטו/.test(t); return {slip,name:slip?findName(lines||[]):'',month:findMonth(lines||[]),net:slip&&window.MhArc?window.MhArc.slipNet(lines||[]):''}; }
     async function slipSplit(file){
       await need('pdfjs'); const pdf=await window.pdfjsLib.getDocument({data:new Uint8Array(await file.arrayBuffer())}).promise; const n=pdf.numPages;
       let sample=''; for(let i=1;i<=Math.min(2,n);i++){ const tc=await (await pdf.getPage(i)).getTextContent(); sample+=normQ(tc.items.map(t=>t.str).join(' ')); }
@@ -1326,9 +1326,9 @@
         let lines=await pageLines(pdf,i,reverse);
         if(lines.join('').replace(/\s/g,'').length<20){ try{ lines=await ocrLines(await pageCanvas(pdf,i)); }catch(_){ lines=[]; } }
         const r=slipInfo(lines);
-        if(r.name&&!(prev&&prev.name===r.name&&prev.pages[prev.pages.length-1]===i-2)){ prev={name:r.name,month:r.month,pages:[i-1]}; out.push(prev); }
-        else if(prev&&(r.slip||r.name===prev.name)){ prev.pages.push(i-1); if(!prev.month&&r.month) prev.month=r.month; }
-        else { prev={name:'',month:r.month,pages:[i-1]}; out.push(prev); }
+        if(r.name&&!(prev&&prev.name===r.name&&prev.pages[prev.pages.length-1]===i-2)){ prev={name:r.name,month:r.month,net:r.net,pages:[i-1]}; out.push(prev); }
+        else if(prev&&(r.slip||r.name===prev.name)){ prev.pages.push(i-1); if(!prev.month&&r.month) prev.month=r.month; if(r.net!==''&&r.net!=null) prev.net=r.net; }
+        else { prev={name:'',month:r.month,net:r.net,pages:[i-1]}; out.push(prev); }
       }
       return out;
     }

@@ -90,3 +90,11 @@ test('the month printed on a payslip', () => {
   assert.equal(A.slipMonth('מרס 2026'), '2026-03');
   assert.equal(A.slipMonth(''), '');
 });
+
+test('net pay from payslip lines', () => {
+  assert.equal(A.slipNet(['שכר ברוטו 9,500.00', 'נטו לתשלום 7,234.56']), 7234.56);
+  assert.equal(A.slipNet(['סה"כ ניכויים 1,200.00', 'שכר נטו', '6,100.00']), 6100);
+  assert.equal(A.slipNet(['7,234.56 נטו לתשלום']), 7234.56);
+  assert.equal(A.slipNet(['ברוטו 5000.00']), '');
+  assert.equal(A.slipNet(['נטו: 4,450.10 ש"ח']), 4450.1);
+});

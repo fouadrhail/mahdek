@@ -60,7 +60,7 @@
       const date=r&&r.date||'', mk=opt.month||A.monthOf(date,thisMonth());
       const name=opt.name?A.safeName(opt.name):A.docName({date,label:r&&r.label,total:r&&r.total,orig:f0.name});
       const meta={id:w.id,coId,name,ext,size:f.size,mime:f.type||'',type:r&&r.type||'',cat:opt.cat||A.category(r&&r.type,opt.src),date,total:r&&r.total!==''&&r?String(A.amountTxt(r.total)):'',
-        sup:r&&r.sup||'',num:r&&r.num||'',month:mk,src:opt.src||'upload',dev:device(),at:nowIso(),check:opt.name||!kindOf(f)?false:(!r||!!r.low),orig:f0.name||'',emp:opt.emp||'',slip:!!opt.slip};
+        sup:r&&r.sup||'',num:r&&r.num||'',month:mk,src:opt.src||'upload',dev:device(),at:nowIso(),check:opt.name||!kindOf(f)?false:(!r||!!r.low),orig:f0.name||'',emp:opt.emp||'',slip:!!opt.slip,net:opt.net===''||opt.net==null?'':String(opt.net)};
       try{ await qPut({id:w.id,coId,blob:f,meta}); }catch(_){ w.status='לא הצלחתי לשמור במכשיר הזה'; draw(); continue; }
       working=working.filter(x=>x!==w);
     }
