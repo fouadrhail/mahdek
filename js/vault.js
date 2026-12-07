@@ -50,8 +50,8 @@
   const hhmm=t=>new Date(t).toLocaleTimeString('he-IL',{hour:'2-digit',minute:'2-digit',timeZone:'Asia/Jerusalem'});
   function badge(box){
     const draw=()=>{ if(!box.isConnected){ subs.delete(draw); return; } box.textContent=''; box.className='vault-st';
-      if(!tok()){ box.classList.add('warn'); box.appendChild(document.createTextNode('נשמר רק במכשיר הזה. כדי שיופיע בכל מכשיר, צריך לחבר את המפתח פעם אחת במכשיר הזה. '));
-        const b=document.createElement('button'); b.type='button'; b.className='vault-go'; b.textContent='חיבור המפתח'; b.onclick=()=>{ location.hash='mail'; setTimeout(()=>{ const i=document.getElementById('mlToken'); if(i){ i.scrollIntoView({block:'center'}); i.focus(); } },200); };
+      if(!tok()){ box.classList.add('warn'); box.appendChild(document.createTextNode('לא מחובר: מה שתוסיף נשמר רק במכשיר הזה. '));
+        const b=document.createElement('button'); b.type='button'; b.className='vault-go'; b.textContent='כניסה'; b.onclick=()=>login();
         box.appendChild(b); if(S.pending) box.appendChild(document.createTextNode(' · '+S.pending+' ממתינים לסנכרון')); return; }
       if(S.busy){ box.classList.add('busy'); box.textContent='מסנכרן…'+(S.pending?' ('+S.pending+' ממתינים)':''); return; }
       if(S.err){ box.classList.add('bad'); box.textContent=S.err+(S.pending?' · '+S.pending+' ממתינים לסנכרון':''); return; }
@@ -59,5 +59,39 @@
     subs.add(draw); draw(); return draw;
   }
   function setPending(n){ S.pending=n; emit(); }
-  window.__mhVault={hasKey:()=>!!tok(),getJson,putJson,updateJson,putFile,getBlob,remove,badge,setPending,state:()=>S,on:f=>{ subs.add(f); return ()=>subs.delete(f); }};
+
+  /* ---- signing in like any app: the key is the password, kept by the phone's / browser's password manager (which clearing history leaves alone) ---- */
+  async function check(t){ try{ const r=await fetch('https://api.github.com/repos/'+REPO,{headers:{Authorization:'Bearer '+t,Accept:'application/vnd.github+json'},cache:'no-store'}); return r.ok?'ok':r.status===401?'bad':'noaccess'; }catch(_){ return 'offline'; } }
+  function keep(t){ try{ localStorage.setItem(TOK,t); }catch(_){} }
+  let dlg=null;
+  function login(){
+    if(!dlg){
+      dlg=document.createElement('dialog'); dlg.className='vlogin'; dlg.setAttribute('aria-labelledby','vlT');
+      dlg.innerHTML='<form id="vlForm" action="#" autocomplete="on"><h2 id="vlT">כניסה למהדק</h2>'+
+        '<p>פעם אחת בכל מכשיר. אחרי הכניסה הדפדפן יציע לשמור את הסיסמה, ומאז הכניסה תהיה אוטומטית, גם אחרי מחיקת היסטוריה.</p>'+
+        '<label>שם משתמש<input name="username" id="vlUser" autocomplete="username" value="מהדק" spellcheck="false"></label>'+
+        '<label>סיסמה (מפתח הגישה, github_pat_…)<input name="password" id="vlPass" type="password" autocomplete="current-password" spellcheck="false" required></label>'+
+        '<p class="vl-msg" id="vlMsg" role="status"></p>'+
+        '<div class="vl-acts"><button type="submit" class="py-btn dark" id="vlGo">כניסה</button><button type="button" class="py-btn" id="vlNo">ביטול</button></div></form>';
+      document.body.appendChild(dlg);
+      const f=dlg.querySelector('form'), msg=dlg.querySelector('#vlMsg');
+      dlg.querySelector('#vlNo').onclick=()=>dlg.close();
+      f.addEventListener('submit',async e=>{ e.preventDefault(); const t=dlg.querySelector('#vlPass').value.trim(); if(!t) return;
+        msg.textContent='בודק…'; const r=await check(t);
+        if(r==='bad'){ msg.textContent='הסיסמה לא התקבלה. אולי פג התוקף של המפתח: אפשר ליצור חדש ב־GitHub.'; return; }
+        if(r==='noaccess'){ msg.textContent='המפתח תקין, אבל אין לו גישה למאגר הפרטי mahdek-mail.'; return; }
+        keep(t); msg.textContent=r==='offline'?'נשמר. אין חיבור כרגע, הסנכרון יתחיל כשיחזור.':'מחובר.';
+        try{ if(window.PasswordCredential) await navigator.credentials.store(new PasswordCredential({id:dlg.querySelector('#vlUser').value||'מהדק',password:t,name:'מהדק'})); }catch(_){}
+        setTimeout(()=>location.reload(),600); });
+    }
+    dlg.querySelector('#vlMsg').textContent=''; dlg.showModal(); setTimeout(()=>dlg.querySelector('#vlPass').focus(),50);
+  }
+  /* after the browser was cleared: Chrome and Android sign in again from the saved password, without typing */
+  async function autoLogin(){
+    if(tok()||!window.PasswordCredential||!navigator.credentials) return;
+    try{ const c=await navigator.credentials.get({password:true,mediation:'optional'}); if(!c||!c.password) return;
+      if(await check(c.password)!=='bad'){ keep(c.password); location.reload(); } }catch(_){}
+  }
+  window.addEventListener('load',()=>setTimeout(autoLogin,400));
+  window.__mhVault={login,hasKey:()=>!!tok(),getJson,putJson,updateJson,putFile,getBlob,remove,badge,setPending,state:()=>S,on:f=>{ subs.add(f); return ()=>subs.delete(f); }};
 })();

@@ -341,7 +341,7 @@
     $('pyNewName').value=''; $('pyNewId').value=''; $('pyAdd').hidden=true; touch(c); drawCos(); drawCo(); };
   $('pyAddNo').onclick=()=>{ $('pyAdd').hidden=true; };
   $('pyNewName').addEventListener('keydown',e=>{ if(e.key==='Enter') $('pyAddOk').click(); });
-  async function open(){ ensure(); if(!cur&&cos[0]) cur=cos[0].id; drawCos(); drawCo(); await pull(); if(!cur&&cos[0]) cur=cos[0].id; drawCos(); if(!results) drawCo(); else drawMonth();
+  async function open(){ const st=$('pySync'); if(st&&!st.dataset.on&&V()){ st.dataset.on='1'; V().badge(st); } ensure(); if(!cur&&cos[0]) cur=cos[0].id; drawCos(); drawCo(); await pull(); if(!cur&&cos[0]) cur=cos[0].id; drawCos(); if(!results) drawCo(); else drawMonth();
     const c=company(); if(c&&window.__mhArc){ await window.__mhArc.pull(c.id); drawMonth(); } }
   /* the same companies serve the archive */
   function list(){ ensure(); return cos.map(c=>({id:c.id,name:c.name,hp:c.hp||''})); }
