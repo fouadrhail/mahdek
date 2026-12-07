@@ -1417,3 +1417,6 @@ footer.ver .mini-stapler{color:#696969}
 #pyMonth .py-tbl td.acts{width:150px;min-width:150px}
 #pyMonth .py-tbl td,#pyMonth .py-tbl th{padding-inline:6px}
 #pyMonth .py-tbl td:first-child{min-width:100px}
+
+.py-btn.py-up{display:inline-block;cursor:pointer;border-style:dashed}
+.py-btn.py-up:focus-within{outline:2px solid var(--ink);outline-offset:2px}

@@ -100,6 +100,13 @@
     draw();
   }
   async function blobOf(item){ return V().getBlob(item.path); }
+  /* viewing inside Mahdek (PDF and images), with the same viewer as the files tab */
+  async function viewItem(item){
+    const M=window.__mh2; const kind=/pdf/i.test(item.mime||'')||item.ext==='pdf'?'pdf':/^image\//.test(item.mime||'')||/^(jpe?g|png|webp|gif)$/.test(item.ext||'')?'image':'';
+    if(!M||!M.view||!kind) return openItem(item);
+    try{ const b=await blobOf(item); M.view(new File([b],item.name+'.'+item.ext,{type:item.mime||b.type}),item.name,kind); }
+    catch(_){ status('לא הצלחתי להביא את הקובץ מהמאגר. בדוק חיבור ונסה שוב.',true); }
+  }
   async function openItem(item,dl){
     const w=dl?null:window.open('about:blank','_blank');
     try{ const b=await blobOf(item); const u=URL.createObjectURL(new Blob([b],{type:item.mime||b.type}));
@@ -164,7 +171,7 @@
         t.appendChild(el('small',null,[x.cat,dmy(x.date),x.total?Number(x.total).toLocaleString('he-IL',{minimumFractionDigits:2})+' ₪':'',SRC[x.src]||'',x.dev,size(x.size||0),x.pending?'ממתין לסנכרון':'',x.check?'כדאי לבדוק את השם':''].filter(Boolean).join(' · ')));
         r.appendChild(t);
         const acts=el('div','ar-acts');
-        if(!x.pending){ const o=el('button','py-btn','פתיחה'); o.type='button'; o.onclick=()=>openItem(x); const d=el('button','py-btn','הורדה'); d.type='button'; d.onclick=()=>openItem(x,true); acts.append(o,d); }
+        if(!x.pending){ const o=el('button','py-btn','צפייה'); o.type='button'; o.onclick=()=>viewItem(x); const d=el('button','py-btn','הורדה'); d.type='button'; d.onclick=()=>openItem(x,true); acts.append(o,d); }
         const rn=el('button','py-btn','שינוי שם'); rn.type='button'; rn.onclick=()=>{ t.textContent=''; const i=el('input','py-nmi'); i.value=x.name; i.setAttribute('aria-label','שם המסמך');
           const ok=el('button','py-btn dark','שמירה'); ok.type='button'; const go=async()=>{ const n=A.safeName(i.value); if(!n){ drawRows(); return; }
             if(x.pending){ const all=await qAll(); const it=all.find(y=>y.id===x.id); if(it){ it.meta.name=n; it.meta.check=false; await qPut(it); await refreshPending(); } draw(); return; }
@@ -194,7 +201,7 @@
   { const b=$('toArc'); if(b) b.onclick=()=>{ const fs=window.__mhMerge&&window.__mhMerge.files?window.__mhMerge.files():[]; if(!fs.length) return; inbox={files:fs,opt:{src:'upload'}}; location.hash='arc'; open(); }; }
   /* payroll assigns a payslip to an employee after it was saved */
   async function setMeta(coId,item,patch){ if(item.pending){ const all=await qAll(); const it=all.find(y=>y.id===item.id); if(it){ Object.assign(it.meta,patch); await qPut(it); await refreshPending(); } draw(); return; } return change(coId,item,patch,'ארכיון: '+(patch.name||item.name)); }
-  window.__mhArc={open,addFiles,fromMail,flush,itemsOf:id=>local(id).items,pending:()=>pendingList,pull,openItem,setMeta};
+  window.__mhArc={open,addFiles,fromMail,flush,itemsOf:id=>local(id).items,pending:()=>pendingList,pull,openItem,viewItem,setMeta};
   refreshPending().then(()=>{ if(pendingList.length) flush(); });
   if(location.hash==='#arc') open();
 })();

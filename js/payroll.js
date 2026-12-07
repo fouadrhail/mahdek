@@ -293,7 +293,7 @@
     row.append(sl,pick('צילום מסמך',true),pick('העלאת מסמך',false)); dk.appendChild(row);
     const sst=el('p','sub'); sst.id='pySlipSt'; sst.setAttribute('role','status'); sst.textContent=slipMsg; dk.appendChild(sst);
     const md=docs.filter(x=>x.month===curMonth);
-    if(md.length){ const names=empNames(c); const ul=el('ul','py-dl'); md.forEach(x=>{ const li=el('li'); const b=el('button','py-btn',x.pending?'ממתין לסנכרון':'פתיחה'); b.type='button'; b.disabled=!!x.pending; b.onclick=()=>window.__mhArc.openItem(x);
+    if(md.length){ const names=empNames(c); const ul=el('ul','py-dl'); md.forEach(x=>{ const li=el('li'); const b=el('button','py-btn',x.pending?'ממתין לסנכרון':'צפייה'); b.type='button'; b.disabled=!!x.pending; b.onclick=()=>window.__mhArc.viewItem(x);
       li.appendChild(el('span',null,x.name+(x.slip&&x.net!==''&&x.net!=null?' · נטו '+Number(x.net).toLocaleString('he-IL',{minimumFractionDigits:2})+' ₪':'')));
       /* a payslip whose name was not found: choose the employee by hand */
       if(x.slip&&!x.emp&&names.length){ const se=el('select'); se.setAttribute('aria-label','שיוך התלוש לעובד'); [['','שיוך לעובד…'],...names.map(n=>[n,n])].forEach(([v,t])=>{ const o=el('option',null,t); o.value=v; se.appendChild(o); });
@@ -305,7 +305,11 @@
     const slipOf=who=>md.find(x=>x.slip&&x.emp===who);
     const netOf=who=>{ const d=slipOf(who); return d&&d.net!==''&&d.net!=null?Number(d.net):null; };
     const money=v=>v==null?'—':Number(v).toLocaleString('he-IL',{minimumFractionDigits:2,maximumFractionDigits:2})+' ₪';
-    const slipBtn=who=>{ const d=slipOf(who); if(!d) return null; const b=el('button','py-btn',d.pending?'תלוש (ממתין)':'תלוש'); b.type='button'; b.disabled=!!d.pending; b.title=d.name; b.onclick=()=>window.__mhArc.openItem(d); return b; };
+    /* the payslip on the employee's row: view it inside Mahdek, or add it when it is missing */
+    const slipBtn=who=>{ const d=slipOf(who);
+      if(d){ const b=el('button','py-btn',d.pending?'תלוש (ממתין)':'צפייה בתלוש'); b.type='button'; b.disabled=!!d.pending; b.title=d.name; b.onclick=()=>window.__mhArc.viewItem(d); return b; }
+      const l=el('label','py-btn py-up'); const i=el('input'); i.type='file'; i.hidden=true; i.accept='.pdf,application/pdf,image/*';
+      i.onchange=()=>{ if(i.files.length) uploadSlips([...i.files],c,curMonth,who); i.value=''; }; l.appendChild(i); l.appendChild(document.createTextNode('+ תלוש')); l.title='העלאת התלוש של '+who; return l; };
     const head=el('div','py-acts'); head.appendChild(el('h3',null,'עובדים · '+monthLabel(curMonth)));
     head.appendChild(el('span','sp'));
     const addF=el('button','py-btn','+ עובד בשכר קבוע'); addF.type='button'; head.appendChild(addF);
@@ -356,12 +360,12 @@
   let slipMsg='';
   function empNames(c){ const s=new Set([...Object.keys(c.fixed||{}),...Object.keys(c.staff||{})]); Object.values(c.months||{}).forEach(m=>Object.keys((m&&m.emp)||{}).forEach(w=>s.add(w))); return [...s].sort((a,b)=>a.localeCompare(b,'he')); }
   /* one or more payslip files: split per employee, each payslip saved to the archive under its employee and month */
-  async function uploadSlips(files,c,mk){
+  async function uploadSlips(files,c,mk,forWho){
     const M=window.__mh2, R=window.__mhArc; const st=()=>$('pySlipSt'); const say=t=>{ slipMsg=t; const s=st(); if(s) s.textContent=t; };
     if(!M||!R||!M.slipSplit){ say('המנוע של מהדק לא נטען. רענן ונסה שוב.'); return; }
     const names=empNames(c); let ok=0, none=0; const added=[];
     /* the employee of a payslip: someone already known, or a new name that is added to the company's employees */
-    const reg=(name,m)=>{ const hit=MA.matchEmp(name,names); if(hit) return hit; const n=MA.safeName(name); if(!n||!/[א-תA-Za-z]{2}/.test(n)) return '';
+    const reg=(name,m)=>{ if(forWho) return forWho; const hit=MA.matchEmp(name,names); if(hit) return hit; const n=MA.safeName(name); if(!n||!/[א-תA-Za-z]{2}/.test(n)) return '';
       c.staff=c.staff||{}; c.staff[n]={who:n,since:m,from:'תלוש',at:new Date().toISOString()}; names.push(n); added.push(n); return n; };
     for(const f of files){
       try{
@@ -370,6 +374,8 @@
           const m=MA.slipMonth(info.month)||mk, who=reg(info.name,m);
           const nm=who?'תלוש '+who+' '+monthLabel(m):'תלוש ללא שם '+f.name.replace(/\.[^.]+$/,'');
           await R.addFiles([f],{coId:c.id,src:'payroll',cat:'שכר',month:m,name:nm,emp:who,slip:true,net:info.net}); who?ok++:none++; continue; }
+        if(forWho){ say('שומר את התלוש של '+forWho+'…'); let net='', m=mk; try{ const g=(await M.slipSplit(f))||[]; const own=g.find(x=>MA.matchEmp(x.name,[forWho]))||g[0]; if(own){ net=own.net; m=MA.slipMonth(own.month)||mk; } }catch(_){}
+          const nm='תלוש '+forWho+' '+monthLabel(m); await R.addFiles([f],{coId:c.id,src:'payroll',cat:'שכר',month:m,name:nm,emp:forWho,slip:true,net}); ok++; continue; }
         say('קורא את התלושים ומפצל לפי עובד…');
         const groups=await M.slipSplit(f); const doc=await PDFLib.PDFDocument.load(await f.arrayBuffer(),{ignoreEncryption:true});
         for(const g of groups){
