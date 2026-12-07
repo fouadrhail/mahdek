@@ -43,3 +43,33 @@ test('interest: simple, by days / 365', () => {
   assert.deepEqual(plain(C.interest(10000, 6.25, '2026-12-01', '2026-12-31')), { result: 10051.37, diff: 51.37, days: 30 });
   assert.equal(C.interest(1, 1, '2026-12-31', '2026-12-01').error, 'order');
 });
+
+test('linkedInterest: link first, then simple interest on the linked amount', () => {
+  const r = C.linkedInterest(cpi, 10000, 5, '2026-09-01', '2026-11-20'); // linked 10076.19, 80 days at 5%
+  assert.equal(r.linked, 10076.19);
+  assert.equal(r.linkDiff, 76.19);
+  assert.equal(r.days, 80);
+  assert.equal(r.interest, 110.42);
+  assert.equal(r.result, 10186.61);
+  assert.equal(r.diff, 186.61);
+  assert.equal(C.linkedInterest(null, 1, 5, '2026-01-01', '2026-02-01').error, 'nodata');
+});
+
+test('interestHistory: the rate in effect on each day', () => {
+  const H = [{ from: '2026-01-01', rate: 4 }, { from: '2026-07-01', rate: 3 }];
+  const r = C.interestHistory(10000, H, 0, '2026-01-01', '2027-01-01'); // 181 days at 4%, 184 at 3%
+  assert.equal(r.days, 365);
+  assert.equal(r.changes, 2);
+  assert.equal(r.diff, Math.round((10000 * 0.04 * 181 / 365 + 10000 * 0.03 * 184 / 365) * 100) / 100);
+  const p = C.interestHistory(10000, H, 1.5, '2026-08-01', '2026-08-31'); // prime = 4.5% in August
+  assert.equal(p.diff, 36.99);
+  assert.equal(C.interestHistory(1, H, 0, '2025-01-01', '2026-02-01').error, 'early');
+});
+
+test('linkedInterestHistory: linkage, then historical interest on the linked amount', () => {
+  const H = [{ from: '2026-01-01', rate: 5 }];
+  const r = C.linkedInterestHistory(cpi, 10000, H, 0, '2026-09-01', '2026-11-20');
+  assert.equal(r.linked, 10076.19);
+  assert.equal(r.interest, 110.42);
+  assert.equal(r.result, 10186.61);
+});

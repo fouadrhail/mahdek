@@ -218,8 +218,25 @@ async function cpiHistory() {
   } catch (e) { log('cpi index failed:', e.message); }
 }
 
+/* the Bank of Israel rate since 2000, as the days it changed: [{from:'YYYY-MM-DD', rate}] (for interest over long periods) */
+export function changePoints(rows) {
+  const obs = rows.map(r => ({ d: (r.TIME_PERIOD || r.time_period || '').slice(0, 10), v: parseFloat(String(r.OBS_VALUE || r.obs_value || '').replace(',', '.')) }))
+    .filter(x => /^\d{4}-\d{2}-\d{2}$/.test(x.d) && isFinite(x.v) && x.v >= 0 && x.v < 30).sort((a, b) => a.d.localeCompare(b.d));
+  const out = [];
+  for (const o of obs) if (!out.length || out[out.length - 1].rate !== o.v) out.push({ from: o.d, rate: o.v });
+  return out;
+}
+async function boiHistory() {
+  try {
+    const rows = parseCsv(await get(BOI + 'BR/1.0/MNT_RIB_BOI_D?format=csv&startPeriod=2000-01-01'));
+    const h = changePoints(rows.filter(r => /RIB_BOI/.test(Object.values(r).join('|')) || !rows.some(x => /RIB_BOI/.test(Object.values(x).join('|')))));
+    if (h.length >= 10 && h[0].from <= '2001-01-31') { data.boiHistory = h; log('interest history ok', h.length, 'changes from', h[0].from); }
+    else log('interest history: too short', h.length);
+  } catch (e) { log('interest history failed:', e.message); }
+}
+
 if (process.argv[1] && import.meta.url.endsWith(process.argv[1].split('/').pop())) {
-  await Promise.all([fx(), interest(), cpi(), decisions(), cpiHistory()]);
+  await Promise.all([fx(), interest(), cpi(), decisions(), cpiHistory(), boiHistory()]);
   data.updated = new Date().toISOString();
   fs.writeFileSync(FILE, JSON.stringify(data, null, 2) + '\n');
 }
