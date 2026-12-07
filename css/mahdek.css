@@ -1312,3 +1312,26 @@ footer.ver .mini-stapler{color:#696969}
   .mainnav button{border-radius:999px}
   .bar-in{border-radius:28px}
 }
+
+/* v10.23 review fixes: the tool first on a phone, no leftover paper props */
+.work .clip,.work .pencil{display:none}
+@media (max-width:640px){
+  .tag{display:none}
+  .hbar{margin-top:4px}
+  .hclock{padding:4px 6px 4px 12px}
+  .hclock .aclock{width:34px;height:34px}
+  .mainnav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:4px;border-radius:28px}
+  .mainnav button{justify-content:center;gap:6px;padding:9px 4px;font-size:.92rem;min-height:44px}
+  .mainnav button svg{width:15px;height:15px}
+}
+@media (max-width:640px){
+  /* the bar was a third of the screen: one row with the sum, the name and the main button; the ZIP button wraps below only when active */
+  .bar{padding-block:8px calc(8px + env(safe-area-inset-bottom,0px))}
+  .bar-in{padding:8px 10px 8px 14px;gap:8px;border-radius:24px}
+  .bar-in .sum{flex:1 1 40%}
+  .bar-in .sum small{display:none}
+  .bar-in .field{flex:1 1 100%;order:3}
+  .bar-in .go{flex:0 0 auto;order:2}
+  .bar-in .go2:disabled{display:none}
+  .bar-in .progress{order:5}
+}
