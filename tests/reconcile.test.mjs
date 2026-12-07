@@ -341,3 +341,33 @@ test('analyze: open invoices by age, balance write-offs, kinds of movement', () 
   assert.ok(A.notes.some(n => /ביטולי יתרה/.test(n.text)));
   assert.equal(A.buckets[3].sum, 499.6);                             // 1/15 invoice, less the 0.40 written off, older than 90 days
 });
+
+test('analyze: a balance write-off above 100 is flagged; checks by number and due date', () => {
+  const HV = ['תאריך', 'תאריך ערך', 'אסמכתא', 'פרטים', 'חובה', 'זכות'];
+  const L = R.fromSheet([HV,
+    ['01/01/2026', '', '1001', 'חשבונית', 20000, ''],
+    ['05/01/2026', '05/02/2026', '50101', 'שיק', '', 1000],
+    ['05/01/2026', '05/03/2026', '50102', 'שיק', '', 1000],
+    ['05/01/2026', '05/04/2026', '50103', 'שיק', '', 1000],
+    ['05/01/2026', '05/05/2026', '50105', 'שיק', '', 1000],   // 50104 missing
+    ['10/01/2026', '', '', 'ביטול יתרה', '', 350]
+  ]);
+  const A = R.analyze(L, 20260331);
+  assert.ok(A.notes.some(n => n.lvl === 'bad' && /ביטול יתרה/.test(n.text) && /100/.test(n.text)));
+  const C = A.cheques;
+  assert.equal(C.n, 4);
+  assert.deepEqual(plain(C.missing), [50104]);
+  assert.equal(C.post.n, 4);
+  assert.equal(C.notYet.n, 2);                                       // due in April and May
+  assert.equal(C.series.length, 1);
+  assert.equal(C.series[0].n, 4);
+});
+
+test('reconcile: write-offs above 100 get their own line', () => {
+  const A = R.fromSheet([H, ['01/10/2026', '1001', 'חשבונית', 500, '', 500]]);
+  const B = R.fromSheet([H, ['01/10/2026', '1001', 'חשבונית', '', 500, -500], ['05/10/2026', '', 'ביטול יתרה', 250, '', -250]]);
+  const x = R.reconcile(A, B, 20261031);
+  assert.ok(x.lines.some(l => l.k === 'bWo' && l.items.length === 1));
+  assert.ok(!x.lines.some(l => l.k === 'bAdj'));
+  assert.equal(x.check, 0);
+});

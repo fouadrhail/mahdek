@@ -210,7 +210,39 @@ var MhRec=(function(){
     return L;
   }
 
+  /* a balance write-off (ביטול יתרה, עיגול) is never more than 100 ₪ */
+  const MAXWO=100;
+  const isWriteOff=r=>{ const t=typeOf(r).t; return t==='close'||t==='round'; };
+  /* the number of a check: the document number if it is all digits, else a 4 to 8 digit number among the line's numbers */
+  const isChq=r=>{ const t=typeOf(r).t; return t==='chq'||t==='bounce'||(r.kind==='pay'&&/(^|\s)(ש|צ)(\s|$)|ש"ק|ש״ק/.test(r.text||'')); };
+  function chqNo(r){ const no=String(r.no||''); if(/^\d{4,8}$/.test(no)) return +no;
+    const c=(r.refs||[]).filter(x=>x.length>=4&&x.length<=7&&!no.includes(x)); const p=c.find(x=>x.length>=5&&x.length<=6)||c[0]; return p?+p:null; }
+  /* checks: given and due dates, checks not yet due, series of postdated checks, numbers missing in a run, numbers used twice */
+  function cheques(rows,to){
+    const all=rows.filter(isChq).map(r=>({r,no:chqNo(r),due:r.vdate&&r.vdate!==r.date?r.vdate:r.date,given:r.date}));
+    if(!all.length) return null;
+    const post=all.filter(c=>days(c.due)-days(c.given)>3), dl=post.map(c=>days(c.due)-days(c.given));
+    const notYet=all.filter(c=>c.due>to&&!(typeOf(c.r).t==='bounce'));
+    const num=all.filter(c=>c.no!=null).sort((a,b)=>a.no-b.no||a.r.date-b.r.date);
+    // runs of close numbers (one check book); a number missing inside a run
+    const runs=[]; num.forEach(c=>{ const R0=runs[runs.length-1]; if(R0&&c.no-R0[R0.length-1].no<=25) R0.push(c); else runs.push([c]); });
+    const missing=[]; runs.forEach(R0=>{ for(let k=1;k<R0.length;k++){ const g=R0[k].no-R0[k-1].no-1; if(g>=1&&g<=3) for(let n=R0[k-1].no+1;n<R0[k].no;n++) missing.push(n); } }); // a bigger jump is usually checks written to others from the same book
+    // the same number twice (a check and its return with the same number are not counted)
+    const byNo=new Map(); num.forEach(c=>{ if(!byNo.has(c.no)) byNo.set(c.no,[]); byNo.get(c.no).push(c); });
+    const dupNo=[...byNo.values()].filter(g=>g.length>1&&!(g.length===2&&eq(g[0].r.delta,-g[1].r.delta))).flat();
+    // a series: consecutive numbers, the same amount, about a month apart -> postdated checks given together
+    const series=[]; runs.forEach(R0=>{ let cur=[R0[0]];
+      const close=(a,b)=>b.no-a.no<=2&&eq(a.r.delta,b.r.delta)&&Math.abs(days(b.due)-days(a.due)-30.5)<=8;
+      for(let k=1;k<=R0.length;k++){ const c=R0[k]; if(c&&close(cur[cur.length-1],c)) cur.push(c); else { if(cur.length>=3) series.push(cur); cur=c?[c]:[]; } } });
+    return {n:all.length,sum:r2(all.reduce((t,c)=>t+c.r.delta,0)),list:all.map(c=>({...c.r,chq:c.no})),
+      post:{n:post.length,avg:dl.length?Math.round(dl.reduce((t,d)=>t+d,0)/dl.length):0,max:dl.length?Math.max(...dl):0},
+      notYet:{n:notYet.length,sum:r2(notYet.reduce((t,c)=>t+c.r.delta,0)),rows:notYet.map(c=>c.r)},
+      series:series.map(S=>({from:S[0].no,to:S[S.length-1].no,n:S.length,amount:S[0].r.delta,first:S[0].due,last:S[S.length-1].due,rows:S.map(c=>c.r)})),
+      missing,dupNo:dupNo.map(c=>c.r),numbered:num.length};
+  }
+
   /* ---- one ledger read like a bookkeeper: kinds of movement, open invoices and their age, how fast they pay, things to check ---- */
+  const payDay=r=>r.vdate&&r.vdate>r.date?r.vdate:r.date; // a check counts when it is due
   function analyze(L,end){
     const rows0=L.rows.filter(r=>!end||r.date<=end); if(!rows0.length) return null;
     fill(L); const inv=L.invSign;
@@ -219,7 +251,7 @@ var MhRec=(function(){
     /* a line with no clear words that brings the balance exactly to 0, or a small amount with no document number: probably the balance written off */
     let b=L.opening; rows0.forEach(r=>{ const before=b; b=r2(b+r.delta);
       if(r.kind==='adj'||Math.abs(r.delta)<0.005) return; const t=typeOf(r);
-      if(!t.sure&&r.guess&&Math.abs(b)<0.01&&Math.abs(before)>=0.01&&(Math.abs(r.delta)<=100||!(r.refs||[]).length)){ r.closeGuess=true; } });
+      if(!t.sure&&r.guess&&Math.abs(b)<0.01&&Math.abs(before)>=0.01&&Math.abs(r.delta)<=100){ r.closeGuess=true; } });
     // kinds of movement
     const by=new Map(); rows.forEach(r=>{ const t=typeOf(r), k=t.label; if(!by.has(k)) by.set(k,{label:k,t:t.t,sure:t.sure,n:0,sum:0,rows:[]}); const g=by.get(k); g.n++; g.sum=r2(g.sum+r.delta); g.rows.push(r); });
     const types=[...by.values()].sort((x,y)=>Math.abs(y.sum)-Math.abs(x.sum));
@@ -229,12 +261,12 @@ var MhRec=(function(){
     rows.slice().sort((x,y)=>x.date-y.date).forEach(r=>{ let v=Math.abs(r.delta);
       if(Math.sign(r.delta)===inv){ if(adv>0){ const u=Math.min(adv,v); adv=r2(adv-u); v=r2(v-u); } if(v>=0.01) open.push({r,left:v}); return; }
       const isPay=r.kind==='pay';
-      while(v>=0.01&&open.length){ const o=open[0], u=Math.min(o.left,v); o.left=r2(o.left-u); v=r2(v-u); if(isPay&&!o.r.opening) paid.push({days:days(r.date)-days(o.r.date),amt:u}); if(o.left<0.01) open.shift(); }
+      while(v>=0.01&&open.length){ const o=open[0], u=Math.min(o.left,v); o.left=r2(o.left-u); v=r2(v-u); if(isPay&&!o.r.opening) paid.push({days:days(payDay(r))-days(o.r.date),amt:u}); if(o.left<0.01) open.shift(); }
       if(v>=0.01) adv=r2(adv+v); });
     const age=o=>days(to)-days(o.r.date);
     const B=[['עד 30 יום',0,30],['31 עד 60',31,60],['61 עד 90',61,90],['מעל 90 יום',91,1e9]].map(([label,lo,hi])=>{ const it=open.filter(o=>age(o)>=lo&&age(o)<=hi); return {label,n:it.length,sum:r2(it.reduce((t,o)=>t+o.left,0))}; });
     const pw=paid.reduce((t,p)=>t+p.amt,0), payDays=pw?Math.round(paid.reduce((t,p)=>t+p.days*p.amt,0)/pw):null;
-    const pays=rows.filter(r=>r.kind==='pay'), lastPay=pays.length?Math.max(...pays.map(r=>r.date)):null;
+    const pays=rows.filter(r=>r.kind==='pay'&&payDay(r)<=to), lastPay=pays.length?Math.max(...pays.map(payDay)):null;
     const close=r2(rows0.reduce((t,r)=>t+r.delta,L.opening));
     // things a bookkeeper would stop on
     const f2=v=>Math.abs(v).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
@@ -243,7 +275,9 @@ var MhRec=(function(){
     const dg=dupGroups(rows); if(dg.length) add('warn',dg.length===1?'מסמך אחד שנראה רשום פעמיים (אותו סכום ואותו מספר).':`${dg.length} מסמכים שנראים רשומים פעמיים (אותו סכום ואותו מספר).`,dg.flat());
     const self=[]; { const used=new Set(); rows.forEach((x,i)=>{ if(used.has(i)) return; const j=rows.findIndex((y,k)=>k>i&&!used.has(k)&&eq(x.delta,-y.delta)&&refMatch(x,y)); if(j>=0){ used.add(i); used.add(j); self.push(x,rows[j]); } }); }
     if(self.length) add('',`${self.length/2} מסמכים שבוטלו באותה כרטסת (מסמך ומסמך הפוך עם אותו מספר). לא משפיעים על היתרה.`,self);
-    const adj=rows.filter(r=>r.kind==='adj'||r.closeGuess); if(adj.length){ const big=adj.filter(r=>Math.abs(r.delta)>100);
+    const wo=rows.filter(r=>isWriteOff(r)&&Math.abs(r.delta)>MAXWO);
+    if(wo.length) add('bad',(wo.length===1?'ביטול יתרה אחד':wo.length+' ביטולי יתרה')+` מעל ${MAXWO} ₪ (סה"כ ${f2(r2(wo.reduce((t,r)=>t+r.delta,0)))}). ביטול יתרה לא אמור לעבור ${MAXWO} ₪: כנראה זה תשלום, חשבונית או זיכוי שנרשמו כביטול יתרה. לבדוק מול המסמך.`,wo);
+    const adj=rows.filter(r=>(r.kind==='adj'||r.closeGuess)&&!wo.includes(r)); if(adj.length){ const big=adj.filter(r=>Math.abs(r.delta)>100);
       add(big.length?'warn':'',`${adj.length} ביטולי יתרה, קיזוזים והתאמות (לא חשבוניות ולא תשלומים), סה"כ ${f2(r2(adj.reduce((t,r)=>t+r.delta,0)))}.`+(big.length?` ${big.length} מהם מעל 100 ₪: כדאי לברר מה הסיבה ומי אישר.`:' כולם סכומים קטנים.'),adj); }
     const jv=rows.filter(r=>{ const t=typeOf(r).t; return t==='jv'; }); if(jv.length) add('warn',`${jv.length} פקודות יומן או תיקונים: אלה לא מסמכים של הספק או הלקוח. כדאי לדעת מה כל אחת מתקנת.`,jv);
     const bounce=rows.filter(r=>typeOf(r).t==='bounce'); if(bounce.length) add('bad',`${bounce.length} שיקים שחזרו או בוטלו. לוודא שהחוב חזר ונגבה.`,bounce);
@@ -254,8 +288,12 @@ var MhRec=(function(){
       if(flips.length) add('',`היתרה החליפה צד ${flips.length} פעמים (פעם חוב ופעם יתרת זכות). כך נראית כרטסת עם מקדמות או תשלומים עודפים.`,flips); }
     if(lastPay&&days(to)-days(lastPay)>60&&open.length) add('warn',`התשלום האחרון היה ב־${dstr(lastPay)}, ${days(to)-days(lastPay)} יום לפני סוף התקופה, ויש חשבוניות פתוחות.`);
     if(adv>=0.01) add('',`בסוף התקופה יש ${f2(adv)} ששולמו מעבר לחשבוניות (יתרת זכות או מקדמה).`);
+    const C=cheques(rows,to);
+    if(C){ if(C.missing.length) add('warn',`ברצף מספרי השיקים חסרים ${C.missing.length} מספרים (${C.missing.slice(0,8).join(', ')}${C.missing.length>8?'…':''}). אולי שיק שבוטל, שניתן לספק אחר או שלא נרשם.`);
+      if(C.dupNo.length) add('bad',`אותו מספר שיק מופיע יותר מפעם אחת (${[...new Set(C.dupNo.map(chqNo))].join(', ')}). לבדוק אם זה רישום כפול.`,C.dupNo);
+      if(C.notYet.n) add('',`${C.notYet.n} שיקים עוד לא נפרעו בסוף התקופה, סה"כ ${f2(C.notYet.sum)}.`,C.notYet.rows); }
     const guessed=rows.filter(r=>!typeOf(r).sure).length; if(guessed) add('',`${guessed} תנועות בלי מילה ברורה: הסוג שלהן הוא ניחוש לפי קוד המסמך או לפי הכיוון.`);
-    return {from,to,opening:L.opening,close,n:rows.length,invSign:inv,types,zeros,open:open.map(o=>({...o.r,left:o.left,age:age(o)})),openSum:r2(open.reduce((t,o)=>t+o.left,0)),buckets:B,adv,payDays,lastPay,notes};
+    return {from,to,opening:L.opening,close,n:rows.length,invSign:inv,types,zeros,open:open.map(o=>({...o.r,left:o.left,age:age(o)})),openSum:r2(open.reduce((t,o)=>t+o.left,0)),buckets:B,adv,payDays,lastPay,notes,cheques:C};
   }
 
   /* ---- reconciliation ---- */
@@ -352,14 +390,15 @@ var MhRec=(function(){
       aInv:onlyA.filter(r=>r.kind==='inv'),
       aCredit:onlyA.filter(r=>r.kind==='credit'),
       aPay:onlyA.filter(r=>r.kind==='pay'&&!late(r)),
-      bAdj:onlyB.filter(r=>r.kind==='adj'), aAdj:onlyA.filter(r=>r.kind==='adj'),
+      bAdj:onlyB.filter(r=>r.kind==='adj'&&!(isWriteOff(r)&&Math.abs(r.delta)>MAXWO)), aAdj:onlyA.filter(r=>r.kind==='adj'&&!(isWriteOff(r)&&Math.abs(r.delta)>MAXWO)),
+      bWo:onlyB.filter(r=>isWriteOff(r)&&Math.abs(r.delta)>MAXWO), aWo:onlyA.filter(r=>isWriteOff(r)&&Math.abs(r.delta)>MAXWO),
       xCancel:cA.out.concat(cB.out)
     };
     const pairLines=[{k:'mFlip',items:mism.filter(m=>m.type==='flip')},{k:'mAmt',items:mism.filter(m=>m.type==='amt')}].filter(x=>x.items.length).map(x=>({...x,pairs:true,sum:r2(x.items.reduce((t,m)=>t+m.diff,0))}));
     const lines=[
       {k:'bInv',items:g.bInv},{k:'bCredit',items:g.bCredit},{k:'bPay',items:g.bPay},{k:'bLate',items:g.bLate},
       {k:'aInv',items:g.aInv,neg:true},{k:'aCredit',items:g.aCredit,neg:true},{k:'aPay',items:g.aPay,neg:true},{k:'aLate',items:g.aLate,neg:true},
-      {k:'bAdj',items:g.bAdj},{k:'aAdj',items:g.aAdj,neg:true},{k:'xCancel',items:g.xCancel,zero:true}
+      {k:'bWo',items:g.bWo},{k:'aWo',items:g.aWo,neg:true},{k:'bAdj',items:g.bAdj},{k:'aAdj',items:g.aAdj,neg:true},{k:'xCancel',items:g.xCancel,zero:true}
     ].map(x=>({...x,sum:x.zero?0:x.neg?r2(-sum(x.items)):sum(x.items)})).filter(x=>x.items.length);
     lines.push(...pairLines);
     const openDiff=r2(openB-openA);
@@ -396,6 +435,6 @@ var MhRec=(function(){
     if(Math.abs(x.openDiff)>=0.01) out.push('הפרש ביתרות הפתיחה: '+f(x.openDiff)+(x.lines.some(l=>l.k==='aPay')?' · אחרי קיזוז התשלומים שרק אצלנו נשאר '+f(x.prior):''));
     return out.join('\n').trim();
   }
-  return {fromItems,fromSheet,fromJson,merge,audit,reconcile,analyze,typeOf,summaryText,money,date,dstr,r2,balAt,vatIn,refMatch};
+  return {fromItems,fromSheet,fromJson,merge,audit,reconcile,analyze,typeOf,chqNo,summaryText,money,date,dstr,r2,balAt,vatIn,refMatch};
 })();
 window.MhRec=MhRec;

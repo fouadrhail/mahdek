@@ -141,6 +141,16 @@
     else d.appendChild(el('p','rc-an-p',A.adv>=0.01?`אין חשבוניות פתוחות. שולמו ${fmt(A.adv)} יותר מהחשבוניות.`:'אין חשבוניות פתוחות.'));
     const pay=[]; if(A.payDays!=null) pay.push(A.payDays<=0?'החשבוניות משולמות בממוצע באותו יום או מראש':`בממוצע ${A.payDays} יום מהחשבונית ועד התשלום`); if(A.lastPay) pay.push('תשלום אחרון: '+R.dstr(A.lastPay));
     if(pay.length) d.appendChild(el('p','rc-an-p',pay.join(' · ')));
+    // checks
+    const C=A.cheques; if(C){ d.appendChild(el('h4',null,'שיקים'));
+      const ln=[`${C.n} שיקים, סה"כ ${fmt(C.sum)}`]; if(C.post.n) ln.push(`${C.post.n} דחויים: בממוצע ${C.post.avg} יום מהנתינה ועד הפירעון, הכי ארוך ${C.post.max} יום`); else ln.push('בכרטסת יש תאריך אחד לכל שיק, אז אי אפשר לראות מתי ניתן לעומת מתי נפרע');
+      if(C.notYet.n) ln.push(`${C.notYet.n} עוד לא נפרעו בסוף התקופה (${fmt(C.notYet.sum)})`);
+      d.appendChild(el('p','rc-an-p',ln.join(' · ')));
+      if(C.series.length){ const t2=el('table','rc-it'), h2=t2.createTHead().insertRow(); ['סדרה (מספרים)','כמה','סכום כל שיק','פירעון ראשון','פירעון אחרון'].forEach(h=>{ const c=el('th',null,h); c.scope='col'; h2.appendChild(c); });
+        const b2=t2.createTBody(); C.series.forEach(z=>{ const tr=b2.insertRow(); [z.from+'–'+z.to,z.n,fmt(z.amount),R.dstr(z.first),R.dstr(z.last)].forEach((v,i)=>{ const c=tr.insertCell(); c.textContent=v; if(i===2) c.className='n'; }); });
+        d.appendChild(t2); d.appendChild(el('p','rc-an-n','סדרה = מספרים רצופים, אותו סכום, פירעון כל חודש: כנראה שיקים דחויים שניתנו יחד, בערך בתאריך הפירעון של הראשון או לפניו.')); }
+      if(C.missing.length) d.appendChild(el('p','rc-an-p','מספרים חסרים ברצף: '+C.missing.join(', ')));
+      const cd=el('details','rc-d'); cd.appendChild(el('summary',null,'כל השיקים לפי מספר')); cd.appendChild(chqTable(C.list)); d.appendChild(cd); }
     // what to check
     if(A.notes.length){ d.appendChild(el('h4',null,'מה כדאי לבדוק')); const ul=el('ul','rc-chk rc-notes');
       A.notes.forEach(n=>{ const li=el('li',n.lvl,n.text); if(n.rows.length){ const nd=el('details','rc-d'); nd.appendChild(el('summary',null,'השורות')); nd.appendChild(itemsTable(n.rows)); li.appendChild(nd); } ul.appendChild(li); }); d.appendChild(ul); }
@@ -156,8 +166,10 @@
     bPay:['תשלומים שרשומים אצלם וחסרים אצלנו','תשלום שהם קיבלו ואין אצלנו, או שיק שחזר או נשלף. לבדוק מול הבנק ולרשום.'],
     aInv:['חשבוניות שרשומות רק אצלנו','לבדוק את המסמך: אולי חשבונית של ספק אחר שנרשמה בכרטיס הזה, או רישום כפול.'],
     aCredit:['זיכויים שרשומים רק אצלנו','לבקש מהם לרשום את הזיכוי, או לבדוק שהוא שייך לכרטיס הזה.'],
-    bAdj:['ביטולי יתרה והתאמות שרשומים רק אצלם','בדרך כלל אגורות או שקלים בודדים שהם מחקו. אפשר להשאיר.'],
-    aAdj:['ביטולי יתרה והתאמות שרשומים רק אצלנו','בדרך כלל אגורות או שקלים בודדים. אפשר להשאיר.'],
+    bWo:['ביטולי יתרה מעל 100 ₪ שרשומים רק אצלם','ביטול יתרה לא אמור לעבור 100 ₪. כנראה זה תשלום, חשבונית או זיכוי שנרשמו אצלם כביטול יתרה: לבקש מהם את המסמך.'],
+    aWo:['ביטולי יתרה מעל 100 ₪ שרשומים רק אצלנו','ביטול יתרה לא אמור לעבור 100 ₪. כנראה זה תשלום, חשבונית או זיכוי שנרשמו אצלנו כביטול יתרה: לבדוק ולתקן את הרישום.'],
+    bAdj:['ביטולי יתרה והתאמות שרשומים רק אצלם','סכומים קטנים (עד 100 ₪) שהם מחקו, או קיזוזים והעברות בין כרטיסים. ביטול יתרה קטן אפשר להשאיר; קיזוז או העברה כדאי להבין.'],
+    aAdj:['ביטולי יתרה והתאמות שרשומים רק אצלנו','סכומים קטנים (עד 100 ₪), או קיזוזים והעברות בין כרטיסים. ביטול יתרה קטן אפשר להשאיר; קיזוז או העברה כדאי להבין.'],
     xCancel:['רשומות שבוטלו באותה כרטסת (סה״כ 0)','מסמך ומסמך שמבטל אותו. לא משפיע על ההתאמה.'],
     aLate:['שיקים דחויים שרשמנו לפני הפירעון','הפרש עיתוי: שיקים שנתנו והם ירשמו כשייפרעו, אחרי תאריך ההתאמה. לא צריך לתקן.'],
     aPay:['תשלומים שרשומים רק אצלנו','לרוב שיקים שהם רשמו כבר בתקופה הקודמת (בתוך יתרת הפתיחה שלהם). אחרת, לשלוח להם אסמכתא.']
@@ -175,6 +187,12 @@
   function itemsTable(items){
     const t=el('table','rc-it'), hd=t.createTHead().insertRow(); ['תאריך','ערך','מס׳','פרטים','סוג','סכום'].forEach(h=>{ const c=el('th',null,h); c.scope='col'; hd.appendChild(c); });
     const tb=t.createTBody(); items.forEach(r=>{ const tr=tb.insertRow(); if(r.unsure) tr.className='uns'; [R.dstr(r.date),r.vdate&&r.vdate!==r.date?R.dstr(r.vdate):'',r.no||'',(r.desc||r.text||'')+(r.dup?' · רישום כפול?':'')+(r.unsure?' · לא קריא לגמרי':''),typeTxt(r),fmt(r.left!=null?(r.delta<0?-r.left:r.left):r.delta)].forEach((v,i)=>{ const c=tr.insertCell(); if(i===2) noCell(c,v); else c.textContent=v; if(i===5) c.className='n'; if(i===4) c.className='ty'; }); });
+    return t;
+  }
+  function chqTable(list){
+    const t=el('table','rc-it'), hd=t.createTHead().insertRow(); ['מס׳ שיק','ניתן / נרשם','פירעון','סוג','ימים','סכום'].forEach(h=>{ const c=el('th',null,h); c.scope='col'; hd.appendChild(c); });
+    const tb=t.createTBody(); list.slice().sort((a,b)=>(a.chq||0)-(b.chq||0)||a.date-b.date).forEach(r=>{ const tr=tb.insertRow(); const due=r.vdate&&r.vdate!==r.date?r.vdate:r.date; const dd=Math.round((Date.UTC(Math.floor(due/1e4),Math.floor(due/100)%100-1,due%100)-Date.UTC(Math.floor(r.date/1e4),Math.floor(r.date/100)%100-1,r.date%100))/864e5);
+      [r.chq==null?'':String(r.chq),R.dstr(r.date),R.dstr(due),typeTxt(r),dd?String(dd):'',fmt(r.delta)].forEach((v,i)=>{ const c=tr.insertCell(); c.textContent=v; if(i===5) c.className='n'; }); });
     return t;
   }
   function pairTable(items){
