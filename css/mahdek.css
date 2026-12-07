@@ -1388,3 +1388,7 @@ footer.ver .mini-stapler{color:#696969}
 .vlogin .vl-msg{min-height:1.2em;color:var(--ink)}
 .vl-acts{display:flex;gap:8px}
 .vl-acts .py-btn{min-height:44px;flex:1}
+
+.vl-qr{display:flex;justify-content:center;padding:12px;background:#fff;border-radius:16px;margin:0 auto 10px;width:fit-content}
+.vl-qr img,.vl-qr canvas{display:block}
+.vault-st .vault-go{margin-inline-start:4px}

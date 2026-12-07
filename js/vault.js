@@ -54,8 +54,10 @@
         const b=document.createElement('button'); b.type='button'; b.className='vault-go'; b.textContent='כניסה'; b.onclick=()=>login();
         box.appendChild(b); if(S.pending) box.appendChild(document.createTextNode(' · '+S.pending+' ממתינים לסנכרון')); return; }
       if(S.busy){ box.classList.add('busy'); box.textContent='מסנכרן…'+(S.pending?' ('+S.pending+' ממתינים)':''); return; }
-      if(S.err){ box.classList.add('bad'); box.textContent=S.err+(S.pending?' · '+S.pending+' ממתינים לסנכרון':''); return; }
-      box.classList.add('ok'); box.textContent=(S.pending?S.pending+' ממתינים לסנכרון':'מסונכרן')+(S.last?' · עודכן '+hhmm(S.last):''); };
+      if(S.err){ box.classList.add('bad'); box.textContent=S.err+(S.pending?' · '+S.pending+' ממתינים לסנכרון':''); }
+      else{ box.classList.add('ok'); box.textContent=(S.pending?S.pending+' ממתינים לסנכרון':'מסונכרן')+(S.last?' · עודכן '+hhmm(S.last):''); }
+      const pb=document.createElement('button'); pb.type='button'; pb.className='vault-go'; pb.textContent='חיבור מכשיר נוסף'; pb.onclick=()=>pair(); box.appendChild(pb);
+      const sb=document.createElement('button'); sb.type='button'; sb.className='vault-go'; sb.textContent='שמירת הסיסמה בדפדפן'; sb.title='כדי שהכניסה תחזור לבד גם אחרי מחיקת היסטוריה'; sb.onclick=()=>login(tok(),'לוחצים "שמירת הסיסמה" ומאשרים כשהדפדפן שואל.'); box.appendChild(sb); };
     subs.add(draw); draw(); return draw;
   }
   function setPending(n){ S.pending=n; emit(); }
@@ -64,7 +66,7 @@
   async function check(t){ try{ const r=await fetch('https://api.github.com/repos/'+REPO,{headers:{Authorization:'Bearer '+t,Accept:'application/vnd.github+json'},cache:'no-store'}); return r.ok?'ok':r.status===401?'bad':'noaccess'; }catch(_){ return 'offline'; } }
   function keep(t){ try{ localStorage.setItem(TOK,t); }catch(_){} }
   let dlg=null;
-  function login(){
+  function login(prefill,note){
     if(!dlg){
       dlg=document.createElement('dialog'); dlg.className='vlogin'; dlg.setAttribute('aria-labelledby','vlT');
       dlg.innerHTML='<form id="vlForm" action="#" autocomplete="on"><h2 id="vlT">כניסה למהדק</h2>'+
@@ -84,7 +86,33 @@
         try{ if(window.PasswordCredential) await navigator.credentials.store(new PasswordCredential({id:dlg.querySelector('#vlUser').value||'מהדק',password:t,name:'מהדק'})); }catch(_){}
         setTimeout(()=>location.reload(),600); });
     }
-    dlg.querySelector('#vlMsg').textContent=''; dlg.showModal(); setTimeout(()=>dlg.querySelector('#vlPass').focus(),50);
+    dlg.querySelector('#vlMsg').textContent=note||''; if(prefill) dlg.querySelector('#vlPass').value=prefill;
+    dlg.querySelector('#vlGo').textContent=prefill?'שמירת הסיסמה':'כניסה';
+    if(!dlg.open) dlg.showModal(); setTimeout(()=>(prefill?dlg.querySelector('#vlGo'):dlg.querySelector('#vlPass')).focus(),50);
+  }
+  /* connecting another device without typing: this device shows a QR code, the phone's camera opens Mahdek already signed in.
+     The key travels only inside the link's # part (never sent to any server) and the code disappears after a minute. */
+  let pdlg=null, pT=0;
+  async function pair(){
+    const t=tok(); if(!t) return login();
+    if(!pdlg){ pdlg=document.createElement('dialog'); pdlg.className='vlogin';
+      pdlg.innerHTML='<h2>חיבור מכשיר נוסף</h2><p>פותחים את המצלמה בטלפון ומכוונים לקוד. נפתח מהדק מחובר, ואז לוחצים "שמירת הסיסמה" כדי שהטלפון יזכור. הקוד נעלם אחרי דקה.</p><div class="vl-qr" id="vlQr" role="img" aria-label="קוד QR לחיבור הטלפון"></div><p class="vl-msg" id="vlQm"></p><div class="vl-acts"><button type="button" class="py-btn" id="vlQx">סגירה</button></div>';
+      document.body.appendChild(pdlg); const close=()=>{ clearTimeout(pT); pdlg.querySelector('#vlQr').textContent=''; pdlg.close(); };
+      pdlg.querySelector('#vlQx').onclick=close; pdlg.addEventListener('close',()=>{ clearTimeout(pT); pdlg.querySelector('#vlQr').textContent=''; }); }
+    const box=pdlg.querySelector('#vlQr'), m=pdlg.querySelector('#vlQm'); box.textContent=''; m.textContent='';
+    if(!pdlg.open) pdlg.showModal();
+    const link=location.origin+location.pathname+'#pair='+encodeURIComponent(t);
+    try{ await window.__mhNeed('qr'); new window.QRCode(box,{text:link,width:240,height:240,colorDark:'#141413',colorLight:'#ffffff',correctLevel:window.QRCode.CorrectLevel.L}); }
+    catch(_){ m.textContent='לא הצלחתי ליצור את הקוד. בדוק חיבור לאינטרנט ונסה שוב.'; return; }
+    clearTimeout(pT); pT=setTimeout(()=>{ if(pdlg.open) pdlg.close(); },60000);
+  }
+  /* arriving from the QR code */
+  async function fromPair(){
+    const h=location.hash; if(!h.startsWith('#pair=')) return false;
+    const t=decodeURIComponent(h.slice(6)); try{ history.replaceState(null,'',location.pathname+'#home'); }catch(_){}
+    if(!t) return true; const r=await check(t);
+    if(r==='bad'||r==='noaccess'){ login('', 'הקוד לא תקין או שפג תוקפו. נסה לסרוק קוד חדש.'); return true; }
+    keep(t); login(t,'מחובר! עכשיו לוחצים "שמירת הסיסמה" ומאשרים כשהטלפון שואל, כדי שיזכור גם אחרי מחיקת היסטוריה.'); return true;
   }
   /* after the browser was cleared: Chrome and Android sign in again from the saved password, without typing */
   async function autoLogin(){
@@ -96,7 +124,7 @@
     let skip=false; try{ skip=sessionStorage.getItem('mahdek.skipLogin')==='1'; }catch(_){}
     if(!skip) login();
   }
-  window.addEventListener('load',()=>setTimeout(autoLogin,400));
+  window.addEventListener('load',()=>setTimeout(async()=>{ if(!(await fromPair())) autoLogin(); },400));
 
   /* ---- mirrors: small things kept in this browser (tasks, mail marks, what Mahdek learned) copied to sync/<name>.json,
      merged item by item with the other devices: the newer change of an item wins, a deletion wins over older edits ---- */
@@ -136,5 +164,5 @@
   mirror('learned','mahdek.learned.v1',o=>{ o=o||{}; const r={}; Object.entries(o.ids||{}).forEach(([k,v])=>{ r['i:'+k]=v; }); Object.entries(o.domains||{}).forEach(([k,v])=>{ r['d:'+k]=v; }); return r; },
     m=>{ const o={ids:{},domains:{}}; Object.entries(m).forEach(([k,v])=>{ if(k.startsWith('i:')) o.ids[k.slice(2)]=v; else if(k.startsWith('d:')) o.domains[k.slice(2)]=v; }); return o; });
   mirror('lessons','mahdek.lessons.v1',a=>byId(a,x=>String(x.name||'')+'|'+String(x.id||'')),m=>Object.values(m).sort((a,b)=>String(a.at||'').localeCompare(String(b.at||''))).slice(-300));
-  window.__mhVault={login,syncAll,hasKey:()=>!!tok(),getJson,putJson,updateJson,putFile,getBlob,remove,badge,setPending,state:()=>S,on:f=>{ subs.add(f); return ()=>subs.delete(f); }};
+  window.__mhVault={login,pair,syncAll,hasKey:()=>!!tok(),getJson,putJson,updateJson,putFile,getBlob,remove,badge,setPending,state:()=>S,on:f=>{ subs.add(f); return ()=>subs.delete(f); }};
 })();

@@ -37,7 +37,8 @@
     xlsx:[CDN+'xlsx/0.18.5/xlsx.full.min.js'],
     h2p:[CDN+'html2pdf.js/0.10.1/html2pdf.bundle.min.js'],
     zip:[CDN+'jszip/3.10.1/jszip.min.js'],
-    tess:['https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js']
+    tess:['https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js'],
+    qr:[CDN+'qrcodejs/1.0.0/qrcode.min.js']
   };
   const loaded={};
   function need(...names){
