@@ -112,3 +112,27 @@ test('payslip names spelled differently from the attendance file (Roses, Novembe
   assert.equal(A.matchEmp('כיוף ניבל', list), '');
   assert.equal(A.matchEmp('חלאוי פאדי', list), '');
 });
+
+/* the punch-clock receipt of מריה גמאל, November 2026, as the phone's text recognition gives it */
+const RECEIPT = ['מריה גמאל', 'כניסה יציאה סה"כ', '00:00:16 01/11/26 18:14:08 01/11/26 18:13:52', '05:43:06 03/11/26 12:14:53 03/11/26 06:31:47', '06:17:25 04/11/26 18:23:51 04/11/26 12:06:26',
+  'הודפס ביום שלישי 08 דצמבר 2026 בשעה 09:03', 'מיום ראשון 01 נובמבר 2026 00:00:00', '06:37:13 05/11/26 18:41:33 05/11/26 12:04:20', '07:21:48 06/11/26 16:21:55 06/11/26 09:00:07',
+  '05:56:27 08/11/26 18:02:22 08/11/26 12:05:55', '06:44:40 10/11/26 16:00:28 10/11/26 09:15:48', '06:55:36 12/11/26 15:05:48 12/11/26 08:10:12', '06:40:40 13/11/26 14:45:08 13/11/26 08:04:28',
+  '07:02:30 17/11/26 13:35:15 17/11/26 06:32:45', '07:27:51 18/11/26 14:03:25 18/11/26 06:35:34', '06:10:31 19/11/26 18:16:04 19/11/26 12:05:33', '06:16:45 20/11/26 16:26:47 20/11/26 10:10:02',
+  '06:23:49 25/11/26 18:19:04 25/11/26 11:55:15', 'סה"כ שעות למריה גמאל 85:38:37 יום 14'];
+test('punch-clock receipt: 13 shifts, the 16-second punch left out, total as printed', () => {
+  const p = A.punches(RECEIPT);
+  assert.equal(p.rows.length, 13);
+  assert.equal(p.stray.length, 2);
+  assert.equal(p.name, 'מריה גמאל');
+  assert.equal(p.printed, 85 * 3600 + 38 * 60 + 37);
+  assert.equal(p.rows.reduce((x, r) => x + r.sec, 0), 85 * 3600 + 38 * 60 + 21);   /* printed total minus the 16 seconds */
+});
+test('punches in any order (text copied column by column)', () => {
+  const cells = RECEIPT.flatMap(l => l.match(/\d{2}\/\d{2}\/\d{2} \d{2}:\d{2}:\d{2}/g) || []);
+  const shuffled = [...cells.filter((_, i) => i % 2), ...cells.filter((_, i) => !(i % 2))];
+  assert.equal(A.punches(shuffled).rows.length, 13);
+});
+test('a shift past midnight and a missing exit', () => {
+  const p = A.punches(['01/12/26 22:00 02/12/26 06:00', '03/12/26 08:00', '04/12/26 08:00 04/12/26 16:30']);
+  assert.equal(p.rows.length, 2); assert.equal(p.rows[0].outM - p.rows[0].inM, 480); assert.equal(p.stray.length, 1);
+});

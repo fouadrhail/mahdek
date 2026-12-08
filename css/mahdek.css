@@ -1463,3 +1463,7 @@ body.side-off .side{width:auto}
 body.side-off .layout{grid-template-columns:minmax(0,1fr)}
 body.side-off .side{order:-1;position:static;justify-self:end;width:auto;display:block}
 .navmenu button{flex-direction:row!important;font-size:.92rem!important;padding:10px 12px!important;gap:8px!important}
+
+.py-paste{border:1px solid var(--rule);border-radius:16px;padding:12px 14px;margin:4px 0 10px}
+.py-paste textarea{width:100%;box-sizing:border-box;border:1px solid var(--rule);border-radius:12px;padding:10px;font:inherit;font-variant-numeric:tabular-nums;direction:ltr;text-align:left;background:var(--paper);color:var(--ink)}
+.py-scan{margin:0 0 10px;padding:10px 14px;border-radius:12px;background:var(--soft,#eef0f3);font-weight:600}

@@ -69,6 +69,7 @@
   }
   /* attendance lines read from a photo, a scan or a PDF: a line with a date and at least two times is a shift (first = in, second = out) */
   function attendanceFromLines(lines,who0,cellDate){
+    { const p=punches(lines); if(p.rows.length>=2) return [{who:p.name||who0||'עובד',rows:p.rows.map(r=>({date:r.date,inM:r.inM,outM:r.outM})),stray:p.stray.length,printed:p.printed,sec:p.rows.reduce((x,r)=>x+r.sec,0)}]; }
     const people=new Map(); let who=who0||'עובד';
     (lines||[]).forEach(raw=>{ const line=String(raw||'').replace(/[‎‏‪-‮]/g,' ');
       const nm=/(?:שם\s*(?:ה)?עובד|עובד|Employee)\s*[:：]\s*([^\d:|]{2,40})/.exec(line); if(nm){ who=nm[1].trim(); return; }
@@ -77,6 +78,28 @@
       if(times.length<2) return;
       const a=times[0], b=times[1]; if(!people.has(who)) people.set(who,[]); people.get(who).push({date,inM:a,outM:b<=a?b+1440:b}); });
     return [...people].map(([who,rows])=>({who,rows}));
+  }
+  /* punch-clock reports ("01/11/26 18:13:52" for every entry and exit), in any order the text came in:
+     each date-and-time is a punch; punches are sorted and paired (entry, exit); a pair under 2 minutes is a stray punch */
+  function punches(lines){
+    const T=(lines||[]).map(x=>String(x||'').replace(/[‎‏‪-‮]/g,' ')).join('\n');
+    const re=/(\d{1,2})[./](\d{1,2})[./](\d{2,4})[\s,|)\]}]{1,3}(\d{1,2})[:.](\d{2})(?:[:.](\d{2}))?/g;
+    const pts=[]; let m;
+    while((m=re.exec(T))){ let y=+m[3]; if(y<100) y+=2000; const d=+m[1], mo=+m[2], h=+m[4], mi=+m[5], se=+(m[6]||0);
+      if(mo<1||mo>12||d<1||d>31||h>23||mi>59||se>59) continue;
+      const day=new Date(y,mo-1,d); if(day.getDate()!==d) continue;
+      pts.push({t:day.getTime()/60000+h*60+mi+se/60,day,min:h*60+mi+se/60}); }
+    const seen=new Set(); const P=pts.filter(p=>{ const k=Math.round(p.t*60); if(seen.has(k)) return false; seen.add(k); return true; }).sort((a,b)=>a.t-b.t);
+    const rows=[], stray=[]; let i=0, exact=0, whole=0;  /* minutes rounded so that the month's total stays within a minute of the exact one */
+    while(i<P.length-1){ const a=P[i], b=P[i+1], len=b.t-a.t;
+      if(len>16*60){ stray.push(a); i++; continue; }   /* no exit for this entry */
+      if(len<2){ stray.push(a,b); i+=2; continue; }
+      exact+=len; const mins=Math.round(exact)-whole; whole+=mins;
+      rows.push({date:a.day,inM:Math.round(a.min),outM:Math.round(a.min)+mins,sec:Math.round(len*60)}); i+=2; }
+    if(i===P.length-1) stray.push(P[i]);
+    const nm=/סה"?״?כ\s*שעות\s*ל\s*([^\d:|]{2,40}?)\s*(?:\d|$)/m.exec(T.replace(/[״”“]/g,'"'));
+    const tot=/סה"?כ\s*שעות[^\n\d]*(\d{1,3}):(\d{2})(?::(\d{2}))?/.exec(T.replace(/[״”“]/g,'"'));
+    return {name:nm?nm[1].trim():'',rows,stray,printed:tot?(+tot[1])*3600+(+tot[2])*60+(+(tot[3]||0)):null};
   }
   /* the month a set of shifts belongs to: the month with most days */
   function majorityMonth(dates){
@@ -120,5 +143,5 @@
     }
     return '';
   }
-  window.MhArc={safeName,extOf,stemOf,monthOf,docName,uniqueName,pathFor,category,mergeIndex,mergeCompanies,attendanceFromLines,majorityMonth,amountTxt,matchEmp,slipMonth,slipNet};
+  window.MhArc={safeName,extOf,stemOf,monthOf,docName,uniqueName,pathFor,category,mergeIndex,mergeCompanies,attendanceFromLines,majorityMonth,amountTxt,matchEmp,slipMonth,slipNet,punches};
 })();

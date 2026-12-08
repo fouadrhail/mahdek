@@ -95,7 +95,17 @@
     const a=el('div','py-card'); a.appendChild(el('h3',null,'קובץ נוכחות'));
     a.appendChild(el('p','sub','Excel, CSV, PDF או צילום של דוח נוכחות. כמה עובדים בקובץ – מהדק מפריד ביניהם, סופר ימי עבודה ומסכם 100%, 125%, 150% וסה״כ, בשעות עשרוניות לתוכנת השכר (שעה וחצי = 1.50). הקובץ נשמר גם בארכיון של החברה, לפי החודש.'));
     const cam=el('label','ar-pick cam'); const ci=el('input'); ci.type='file'; ci.accept='image/*'; ci.setAttribute('capture','environment'); ci.hidden=true; cam.appendChild(ci); cam.appendChild(el('span',null,'צילום דוח נוכחות'));
-    ci.onchange=()=>{ if(ci.files.length) readFiles([...ci.files]); ci.value=''; }; const cr=el('div','ar-btns'); cr.appendChild(cam); a.appendChild(cr);
+    ci.onchange=()=>{ if(ci.files.length) readFiles([...ci.files]); ci.value=''; }; const cr=el('div','ar-btns'); cr.appendChild(cam);
+    /* the phone reads a photo far better than the browser can: copy its text (iPhone: Live Text, Android: Google Lens) and paste it here */
+    const pb=el('button','ar-pick','הדבקת טקסט מצילום'); pb.type='button'; cr.appendChild(pb); a.appendChild(cr);
+    const pp=el('div','py-paste'); pp.hidden=true;
+    pp.appendChild(el('p','sub','באייפון: פותחים את הצילום, לוחצים על סמל הטקסט (או לחיצה ארוכה על המספרים), "בחר הכול" ו"העתק". באנדרואיד: Google Lens ← טקסט ← העתקה. מדביקים כאן – הסדר לא משנה.'));
+    const ta=el('textarea'); ta.rows=7; ta.setAttribute('aria-label','הטקסט מהצילום'); ta.placeholder='01/11/26 18:13:52  01/11/26 18:14:08 …'; pp.appendChild(ta);
+    const go=el('button','py-btn dark','חישוב'); go.type='button'; const no=el('button','py-btn','ביטול'); no.type='button'; const pr=el('div','py-acts'); pr.append(go,no); pp.appendChild(pr); a.appendChild(pp);
+    pb.onclick=()=>{ pp.hidden=!pp.hidden; if(!pp.hidden) ta.focus(); }; no.onclick=()=>{ pp.hidden=true; };
+    go.onclick=()=>{ const lines=ta.value.split(/\r?\n/); const people=MA.attendanceFromLines(lines,'',cellDate);
+      if(!people.length||!people[0].rows.length){ $('pyOut').textContent='לא מצאתי בטקסט כניסות ויציאות (תאריך ושעה). בדוק שהועתק כל הדוח.'; return; }
+      pp.hidden=true; finish([{file:'טקסט מצילום',sheet:'',people,pdf:true}]); scanNote(people); };
     const drop=el('label','lb-drop'); const fi=el('input'); fi.type='file'; fi.accept='.xlsx,.xls,.csv,.pdf,image/*'; fi.multiple=true; fi.hidden=true; drop.appendChild(fi);
     drop.appendChild(el('span',null,'גוררים לכאן קובץ נוכחות (Excel, PDF או תמונה) או לוחצים לבחירה'));
     fi.onchange=()=>{ if(fi.files.length) readFiles([...fi.files]); fi.value=''; };
@@ -146,7 +156,7 @@
       return /תלוש\s*(?:שכר|משכורת)|שכר\s*נטו|נטו\s*לתשלום|רכש\s*שולת|וטנ\s*רכש/.test(t); }catch(_){ return false; }
   }
   async function readFiles(files){
-    const out=$('pyOut'); out.textContent='קורא את הקובץ…'; const sheets=[], slips=[];
+    const out=$('pyOut'); out.textContent='קורא את הקובץ…'; const sheets=[], slips=[]; let scanned=null;
     for(const f of files){ if(await looksSlip(f)){ slips.push(f); continue; }
       const before=sheets.length;
       await readOne(f,sheets);
@@ -155,11 +165,11 @@
     if(slips.length){ const c=company(); const now=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jerusalem',year:'numeric',month:'2-digit'}).format(new Date()).slice(0,7);
       if(!sheets.length) out.textContent='זה קובץ תלושים, לא דוח נוכחות. מהדק מפצל אותו לפי עובד ושומר כל תלוש אצל העובד שלו, בחודש שבתלוש (למטה, ב"מסמכי שכר").';
       await uploadSlips(slips,c,curMonth||now); const m=$('pyMonth'); if(m&&!sheets.length) m.scrollIntoView({behavior:'smooth',block:'start'}); }
-    if(sheets.length) finish(sheets);
+    if(sheets.length){ finish(sheets); scanned=sheets.find(x=>x.ocr&&x.people&&x.people.length); if(scanned) scanNote(scanned.people); }
   }
   async function readOne(f,sheets){
     if(/^image\//.test(f.type)){ const out=$('pyOut'); if(out) out.textContent='קורא את הצילום… (בפעם הראשונה זה לוקח כחצי דקה)';
-      try{ const r=await readScan(f,'image'); if(!r||!r.people.length) sheets.push({file:f.name,sheet:'',error:'לא מצאתי בצילום שורות עם תאריך ושעות כניסה ויציאה. כדאי לצלם ישר, באור טוב, כשכל הדף בתמונה.'}); else { r.file=f.name; sheets.push(r); } }
+      try{ const r=await readScan(f,'image'); if(!r||!r.people.length) sheets.push({file:f.name,sheet:'',error:'לא הצלחתי לקרוא את הצילום. הכי מדויק: להעתיק את הטקסט מהצילום בטלפון ולהדביק ב"הדבקת טקסט מצילום".'}); else { r.file=f.name; sheets.push(r); } }
       catch(_){ sheets.push({file:f.name,sheet:'',error:'לא הצלחתי לקרוא את הצילום'}); }
       return; }
     {
@@ -173,6 +183,13 @@
       catch(_){ sheets.push({file:f.name,sheet:'',error:'לא הצלחתי לפתוח את הקובץ'}); }
     }
   }
+  /* what was checked on a punch-clock report: stray punches left out, the total against the one printed on the report */
+  function scanNote(people){ const p=(people||[])[0]; if(!p||p.sec==null) return; const out=$('pyOut'); if(!out) return;
+    const hms=x=>Math.floor(x/3600)+':'+String(Math.floor(x%3600/60)).padStart(2,'0')+':'+String(x%60).padStart(2,'0');
+    const t=[p.rows.length+' משמרות נקראו, '+hms(p.sec)+' שעות'];
+    if(p.stray) t.push('התעלמתי מ־'+p.stray+' החתמות בודדות או של פחות משתי דקות');
+    if(p.printed!=null) t.push(Math.abs(p.printed-p.sec)<=120?'תואם לסה״כ שבדוח ('+hms(p.printed)+')':'בדוח כתוב '+hms(p.printed)+' – כדאי לבדוק אם חסרה שורה');
+    const n=el('p','py-scan',t.join(' · ')); out.insertBefore(n,out.firstChild); }
   function finish(sheets){
     /* the same employee across files and sheets is one person */
     const byWho=new Map(); sheets.forEach(s=>(s.people||[]).forEach(p=>{ if(!byWho.has(p.who)) byWho.set(p.who,[]); byWho.get(p.who).push(...p.rows); }));
