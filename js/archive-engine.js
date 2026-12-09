@@ -101,6 +101,52 @@
     const tot=/סה"?כ\s*שעות[^\n\d]*(\d{1,3}):(\d{2})(?::(\d{2}))?/.exec(T.replace(/[״”“]/g,'"'));
     return {name:nm?nm[1].trim():'',rows,stray,printed:tot?(+tot[1])*3600+(+tot[2])*60+(+(tot[3]||0)):null};
   }
+  /* a punch-clock receipt read by the browser's OCR (digits only): each row is "total  exit-date exit-time  entry-date entry-time".
+     OCR drops separators and misreads digits, so each row is repaired from its own redundancy: exit - entry = total.
+     The field whose read value is furthest from what the other two say is the misread one. Unsure rows are marked. */
+  function receiptRows(lines){
+    const sec=(h,m,s)=>(+h)*3600+(+m)*60+(+s), ok=t=>t&&t.length===6&&+t.slice(0,2)<24&&+t.slice(2,4)<60&&+t.slice(4)<60;
+    const S=t=>ok(t)?sec(t.slice(0,2),t.slice(2,4),t.slice(4)):null;
+    const L=(lines||[]).map(l=>String(l||''));
+    /* the month and year of the report: the most common "MMYY" right after a day in dates like 05/11/26 */
+    const c={}; L.forEach(l=>[...l.matchAll(/\d{1,2}\s?\/\s?(\d{1,2})\s?\/\s?(\d{2})(?!\d)/g)].forEach(m=>{ const k=String(+m[1]).padStart(2,'0')+m[2]; if(+m[1]>=1&&+m[1]<=12) c[k]=(c[k]||0)+1; }));
+    const MY=Object.entries(c).sort((a,b)=>b[1]-a[1])[0]?.[0]; if(!MY) return {rows:[],printed:null,unsure:0};
+    let printed=null; const out=[];
+    const dig=(a,b)=>{ if(!a) return 9; let n=0; for(let k=0;k<6;k++) if(a[k]!==b[k]) n++; return n; };
+    const six=x=>{ x=((x%86400)+86400)%86400; return [Math.floor(x/3600),Math.floor(x%3600/60),x%60].map(v=>String(v).padStart(2,'0')).join(''); };
+    L.forEach(l=>{
+      const d=l.replace(/\D/g,'');
+      const an=[]; for(let k=d.indexOf(MY);k>=0;k=d.indexOf(MY,k+1)) if(k>=2) an.push(k);
+      if(!an.length){ const m=/(\d{2,3})\s?[:.]\s?(\d{2})\s?[:.]\s?(\d{2})/.exec(l); if(m&&+m[1]>=24&&+m[2]<60&&+m[3]<60) printed=sec(m[1],m[2],m[3]); return; }
+      /* the receipt's columns, left to right: total, exit date+time, entry date+time */
+      const a1=an[0], a2=an.find(k=>k>=a1+10);
+      const day=a2!=null?+d.substr(a2-2,2):+d.substr(a1-2,2), dayE=+d.substr(a1-2,2);
+      const T=d.substr(Math.max(0,a1-8),6).length===6&&a1-8>=0?d.substr(a1-8,6):null;
+      let E=d.substr(a1+4,6), I=a2!=null?d.substr(a2+4,6):null;
+      if(a2!=null&&a2-a1!==12) E=a2-a1-6===6?d.substr(a1+4,6):null;
+      if(a2==null){ const tail=d.slice(a1+10); I=tail.length>=6?tail.slice(-6):null; }
+      let t=S(T), e=S(E), i=S(I), sure=true;
+      /* sure only when all three were read and agree, or one digit away from agreeing */
+      if(e!=null&&i!=null&&t!=null&&((e-i+86400)%86400)===t){}
+      else if(e!=null&&i!=null&&t==null){ t=(e-i+86400)%86400; sure=false; }
+      else if(t!=null&&i!=null&&e==null){ e=(i+t)%86400; sure=false; }
+      else if(t!=null&&e!=null&&i==null){ i=(e-t+86400)%86400; sure=false; }
+      else if(t!=null&&e!=null&&i!=null){
+        const cand=[{f:'e',d:dig(E,six(i+t))},{f:'i',d:dig(I,six(e-t))},{f:'t',d:dig(T,six(e-i))}].sort((x,y)=>x.d-y.d);
+        if(cand[0].d>1||cand[0].d===cand[1].d) sure=false;
+        const f=cand[0].f; if(f==='e') e=(i+t)%86400; else if(f==='i') i=(e-t+86400)%86400; else t=(e-i+86400)%86400;
+      } else return;
+      const dd=day>=1&&day<=31?day:(dayE>=1&&dayE<=31?dayE:null);
+      out.push({day:dd,inS:i,outS:e,sec:t,sure:sure&&dd!=null&&(a2==null||day===dayE||!(dayE>=1&&dayE<=31)),line:l.trim()});
+    });
+    /* days run forward through the month: a day out of order is taken from the rows around it */
+    out.forEach((r,k)=>{ const p=out[k-1], n=out[k+1];
+      const bad=r.day==null||(p&&p.day!=null&&r.day<p.day)||(n&&n.day!=null&&p&&p.day!=null&&n.day>=p.day&&r.day>n.day);
+      if(bad){ r.day=p&&p.day!=null?p.day:(n?n.day:null); r.sure=false; } });
+    const Y=2000+(+MY.slice(2)), M=+MY.slice(0,2);
+    const rows=out.filter(r=>r.day&&r.sec>=120&&r.sec<16*3600).map(r=>({date:new Date(Y,M-1,r.day),inM:Math.round(r.inS/60),outM:Math.round(r.inS/60)+Math.round(r.sec/60),sec:r.sec,sure:r.sure,line:r.line}));
+    return {rows,printed,unsure:rows.filter(r=>!r.sure).length};
+  }
   /* the month a set of shifts belongs to: the month with most days */
   function majorityMonth(dates){
     const n=new Map(); (dates||[]).forEach(d=>{ if(!(d instanceof Date)||isNaN(d)) return; const k=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'); n.set(k,(n.get(k)||0)+1); });
@@ -143,5 +189,5 @@
     }
     return '';
   }
-  window.MhArc={safeName,extOf,stemOf,monthOf,docName,uniqueName,pathFor,category,mergeIndex,mergeCompanies,attendanceFromLines,majorityMonth,amountTxt,matchEmp,slipMonth,slipNet,punches};
+  window.MhArc={safeName,extOf,stemOf,monthOf,docName,uniqueName,pathFor,category,mergeIndex,mergeCompanies,attendanceFromLines,majorityMonth,amountTxt,matchEmp,slipMonth,slipNet,punches,receiptRows};
 })();

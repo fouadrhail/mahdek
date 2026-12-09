@@ -168,6 +168,11 @@
     if(sheets.length){ finish(sheets); scanned=sheets.find(x=>x.ocr&&x.people&&x.people.length); if(scanned) scanNote(scanned.people); }
   }
   async function readOne(f,sheets){
+    if(/^image\//.test(f.type)&&window.__mhReceipt){ const out=$('pyOut');
+      /* a punch-clock receipt: read on this device in several passes, each row checked against its own total */
+      try{ const rc=await window.__mhReceipt.read(f,t=>{ if(out) out.textContent=t+' (בפעם הראשונה עד דקה)'; });
+        if(rc.rows.length>=2){ sheets.push({file:f.name,sheet:'צילום',pdf:true,ocr:true,people:[{who:f.name.replace(/\.[^.]+$/,''),rows:rc.rows.map(r=>({date:r.date,inM:r.inM,outM:r.outM})),sec:rc.sec,printed:rc.printed,stray:0,unsure:rc.unsure.map(r=>r.date)}]}); return; } }
+      catch(_){} }
     if(/^image\//.test(f.type)){ const out=$('pyOut'); if(out) out.textContent='קורא את הצילום… (בפעם הראשונה זה לוקח כחצי דקה)';
       try{ const r=await readScan(f,'image'); if(!r||!r.people.length) sheets.push({file:f.name,sheet:'',error:'לא הצלחתי לקרוא את הצילום. הכי מדויק: להעתיק את הטקסט מהצילום בטלפון ולהדביק ב"הדבקת טקסט מצילום".'}); else { r.file=f.name; sheets.push(r); } }
       catch(_){ sheets.push({file:f.name,sheet:'',error:'לא הצלחתי לקרוא את הצילום'}); }
@@ -188,7 +193,9 @@
     const hms=x=>Math.floor(x/3600)+':'+String(Math.floor(x%3600/60)).padStart(2,'0')+':'+String(x%60).padStart(2,'0');
     const t=[p.rows.length+' משמרות נקראו, '+hms(p.sec)+' שעות'];
     if(p.stray) t.push('התעלמתי מ־'+p.stray+' החתמות בודדות או של פחות משתי דקות');
-    if(p.printed!=null) t.push(Math.abs(p.printed-p.sec)<=120?'תואם לסה״כ שבדוח ('+hms(p.printed)+')':'בדוח כתוב '+hms(p.printed)+' – כדאי לבדוק אם חסרה שורה');
+    if(p.unsure&&p.unsure.length) t.push('לבדיקה מול הדוח: '+p.unsure.map(d=>d.getDate()+'/'+(d.getMonth()+1)).join(', '));
+    if(p.printed!=null){ const diff=p.printed-p.sec; t.push(Math.abs(diff)<=120?'תואם לסה״כ שבדוח ('+hms(p.printed)+')':'בדוח כתוב '+hms(p.printed)+(diff>0?' – חסרות '+hms(diff)+' שעות, כנראה שורות שלא נקראו. אפשר להוסיף אותן בפירוט, או להדביק את הטקסט מהצילום':' – נקרא יותר מהדוח, כדאי לבדוק')); }
+    else if(p.ocr!==false&&p.unsure) t.push('לא מצאתי את הסה״כ המודפס, כדאי להשוות לדוח');
     const n=el('p','py-scan',t.join(' · ')); out.insertBefore(n,out.firstChild); }
   function finish(sheets){
     /* the same employee across files and sheets is one person */
