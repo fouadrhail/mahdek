@@ -3,7 +3,7 @@
   const MAXN=90;
   /* file names: letters of any language, digits, spaces and . _ - only, so they survive every phone, computer and zip */
   function safeName(s){
-    return String(s||'').normalize('NFC').replace(/[\u0000-\u001f‎‏‪-‮]/g,'')
+    return String(s||'').normalize('NFC').replace(/[\u0000-\u001f‎‏‪-‮]/g,'').replace(/(?<=[א-ת])['’`]/g,'׳')
       .replace(/[\\/:*?"<>|#%&{}$!'`@=+,;~^\[\]()]/g,' ').replace(/₪/g,'').replace(/\s+/g,' ').replace(/^[\s.\-_]+|[\s.\-_]+$/g,'').slice(0,MAXN).trim();
   }
   const extOf=n=>{ const m=/\.([A-Za-z0-9]{1,5})$/.exec(String(n||'')); return m?m[1].toLowerCase():''; };
@@ -153,11 +153,11 @@
     return [...n].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0]))[0]?.[0]||'';
   }
   /* which employee a payslip belongs to: the same words in any order ("כהן משה" = "משה כהן"), or every word of the shorter name */
-  const words=n=>String(n||'').replace(/[‎‏'"׳״`.\-_,()]/g,' ').replace(/\s+/g,' ').trim().split(' ').filter(w=>w.length>1);
+  const words=n=>String(n||'').replace(/['׳`’]/g,'').replace(/[‎‏"״.\-_,()]/g,' ').replace(/\s+/g,' ').trim().split(' ').filter(w=>w.length>1);
   /* spelling varies between the attendance system and the payslip (חמזה / חמזי, מרון / מארון, מסי / מיס): compare without א ו י, final letters as regular ones, one letter apart at most */
   const FIN={'ך':'כ','ם':'מ','ן':'נ','ף':'פ','ץ':'צ'};
   const core=w=>w.replace(/[ךםןףץ]/g,c=>FIN[c]).replace(/[אוי]/g,'');
-  function near(a,b){ if(a===b) return true; const x=core(a), y=core(b); if(x===y) return x.length>=2; if(Math.min(x.length,y.length)<3) return false;
+  function near(a,b){ if(a===b) return true; const x=core(a), y=core(b); if(x===y) return x.length>=2; if(Math.min(x.length,y.length)<3&&!(x.length===2&&y.length===2&&a.length>=5&&b.length>=5)) return false;
     if(Math.abs(x.length-y.length)>1) return false; let i=0,j=0,d=0; while(i<x.length&&j<y.length){ if(x[i]===y[j]){ i++; j++; continue; } if(++d>1) return false; if(x.length>y.length) i++; else if(y.length>x.length) j++; else { i++; j++; } } return d+(x.length-i)+(y.length-j)<=1; }
   function matchEmp(name,list){
     const a=words(name); if(!a.length) return '';

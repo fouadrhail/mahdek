@@ -124,7 +124,7 @@
   }
   /* PDF attendance reports: every text line with a date and at least two times is a shift (first time = in, second = out) */
   async function readPdf(f){
-    await window.__mhNeed('pdfjs'); const pdf=await window.pdfjsLib.getDocument({data:new Uint8Array(await f.arrayBuffer())}).promise;
+    await window.__mhNeed('pdfjs'); const pdf=await window.pdfjsLib.getDocument({data:await (window.__mhTextPdf||(x=>x))(new Uint8Array(await f.arrayBuffer()))}).promise;
     const people=new Map(); let who=f.name.replace(/\.[^.]+$/,'');
     for(let n=1;n<=pdf.numPages;n++){
       const pg=await pdf.getPage(n); const tc=await pg.getTextContent(); const rows=new Map();
@@ -158,9 +158,12 @@
   /* a payslips PDF dropped where the attendance report goes: it is sent to the payslips, split per employee */
   async function looksSlip(f){
     if(!(/\.pdf$/i.test(f.name)||f.type==='application/pdf')) return false;
-    try{ await window.__mhNeed('pdfjs'); const pdf=await window.pdfjsLib.getDocument({data:new Uint8Array(await f.arrayBuffer())}).promise;
+    try{ await window.__mhNeed('pdfjs'); const pdf=await window.pdfjsLib.getDocument({data:await (window.__mhTextPdf||(x=>x))(new Uint8Array(await f.arrayBuffer()))}).promise;
       const t=(await (await pdf.getPage(1)).getTextContent()).items.map(x=>x.str).join(' ');
-      return /תלוש\s*(?:שכר|משכורת)|שכר\s*נטו|נטו\s*לתשלום|רכש\s*שולת|וטנ\s*רכש/.test(t); }catch(_){ return false; }
+      /* words of a payslip in any order: some programs write the line backwards ("לחודש שכר תלוש") */
+      if(/תלוש\s*(?:שכר|משכורת)|שכר\s*נטו|נטו\s*לתשלום|רכש\s*שולת|וטנ\s*רכש/.test(t)) return true;
+      const has=w=>t.includes(w)||t.includes([...w].reverse().join(''));
+      return has('תלוש')&&(has('שכר')||has('משכורת'))&&(has('נטו')||has('ניכויים')||has('לתשלום')); }catch(_){ return false; }
   }
   async function readFiles(files){
     const out=$('pyOut'); out.textContent='קורא את הקובץ…'; const sheets=[], slips=[]; let scanned=null;

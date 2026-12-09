@@ -67,6 +67,26 @@
     jsqr:['https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js']
   };
   const loaded={};
+  /* Some payroll programs (מיכפל, for one) write Hebrew mirrored: a negative horizontal scale (-100 Tz) and a negative font size.
+     pdf.js then drops many digits (the net, the month). For reading only, flip those back; the file the user keeps is not changed. */
+  async function textBytes(u8){
+    try{ const L=window.PDFLib; if(!L||!L.decodePDFRawStream||u8.length>30e6) return u8;
+      const doc=await L.PDFDocument.load(u8,{ignoreEncryption:true,updateMetadata:false}); let hit=false;
+      for(const pg of doc.getPages()){
+        const C=pg.node.get(L.PDFName.of('Contents')); if(!C) continue;
+        const refs=C instanceof L.PDFArray?C.asArray():[C];
+        for(const ref of refs){ if(!(ref instanceof L.PDFRef)) continue; const st=doc.context.lookup(ref); if(!(st instanceof L.PDFRawStream)) continue;
+          let raw; try{ raw=L.decodePDFRawStream(st).decode(); }catch(_){ continue; }
+          let t=''; for(let i=0;i<raw.length;i+=8192) t+=String.fromCharCode.apply(null,raw.subarray(i,i+8192));
+          if(!/(^|[\s\]])-\d+(?:\.\d+)?\s+Tz/.test(t)) continue; hit=true;
+          t=t.replace(/(^|[\s\]])-(\d+(?:\.\d+)?)(\s+Tz)/g,'$1$2$3').replace(/(\/[^\s\/\[\]<>()]+\s+)-(\d+(?:\.\d+)?)(\s+Tf)/g,'$1$2$3');
+          const out=new Uint8Array(t.length); for(let i=0;i<t.length;i++) out[i]=t.charCodeAt(i);
+          doc.context.assign(ref,doc.context.stream(out)); }
+      }
+      return hit?new Uint8Array(await doc.save({useObjectStreams:false})):u8;
+    }catch(_){ return u8; }
+  }
+  window.__mhTextPdf=textBytes;
   function need(...names){
     return Promise.all(names.map(n=>{
       if(!loaded[n]) loaded[n]=LIB[n].reduce((p,src)=>p.then(()=>new Promise((res,rej)=>{
@@ -298,7 +318,7 @@
   }
   async function docLines(file){
     await need('pdfjs');
-    const pdf=await window.pdfjsLib.getDocument({data:new Uint8Array(await file.arrayBuffer())}).promise;
+    const pdf=await window.pdfjsLib.getDocument({data:await textBytes(new Uint8Array(await file.arrayBuffer()))}).promise;
     try{
       const page=await pdf.getPage(1); const tc=await page.getTextContent();
       const raw=tc.items.map(t=>t.str).join(' ');
@@ -1225,7 +1245,7 @@
     async function getPdfjs(tok){
       if(E.pdf) return E.pdf;
       await need('pdfjs');
-      const pdf=await window.pdfjsLib.getDocument({data:new Uint8Array(E.bytes.slice(0))}).promise;
+      const pdf=await window.pdfjsLib.getDocument({data:await textBytes(new Uint8Array(E.bytes.slice(0)))}).promise;
       if(tok!==E.token){ pdf.destroy(); return null; }
       E.pdf=pdf; return pdf;
     }
@@ -1348,7 +1368,7 @@
     /* payslips for payroll: one file with many payslips becomes one group of pages per employee (a payslip may run over two pages) */
     function slipInfo(lines){ const t=(lines||[]).join(' '); const slip=/תלוש|משכורת|ברוטו|ניכויי?ם\s*ממשכורת|שכר\s*נטו/.test(t); return {slip,name:slip?findName(lines||[]):'',month:findMonth(lines||[]),net:slip&&window.MhArc?window.MhArc.slipNet(lines||[]):''}; }
     async function slipSplit(file){
-      await need('pdfjs'); const pdf=await window.pdfjsLib.getDocument({data:new Uint8Array(await file.arrayBuffer())}).promise; const n=pdf.numPages;
+      await need('pdfjs'); const pdf=await window.pdfjsLib.getDocument({data:await textBytes(new Uint8Array(await file.arrayBuffer()))}).promise; const n=pdf.numPages;
       let sample=''; for(let i=1;i<=Math.min(2,n);i++){ const tc=await (await pdf.getPage(i)).getTextContent(); sample+=normQ(tc.items.map(t=>t.str).join(' ')); }
       const reverse=HINTS.filter(h=>sample.includes(rev(h))).length>HINTS.filter(h=>sample.includes(h)).length;
       const out=[]; let prev=null;

@@ -136,3 +136,13 @@ test('a shift past midnight and a missing exit', () => {
   const p = A.punches(['01/12/26 22:00 02/12/26 06:00', '03/12/26 08:00', '04/12/26 08:00 04/12/26 16:30']);
   assert.equal(p.rows.length, 2); assert.equal(p.rows[0].outM - p.rows[0].inM, 480); assert.equal(p.stray.length, 1);
 });
+
+test('payslip names from מיכפל (ג.כ.): surname first, apostrophes, one letter apart', () => {
+  const L = ['מאיה אדולאי', 'מגד חתר', 'נור בים', "ג'יזל חאג", 'אלכסנדרה אושר'];
+  assert.equal(A.matchEmp('אזולאי מאיה', L), 'מאיה אדולאי');
+  assert.equal(A.matchEmp("חתר מג'ד", L), 'מגד חתר');
+  assert.equal(A.matchEmp('ביים נור', L), 'נור בים');
+  assert.equal(A.matchEmp("חאג' ג'יזיל", L), "ג'יזל חאג");
+  assert.equal(A.matchEmp('לוי הילה ליז', L), '');
+  assert.equal(A.safeName("אבו שקארה ג'וליאן"), 'אבו שקארה ג׳וליאן');
+});

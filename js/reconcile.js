@@ -12,7 +12,7 @@
 
   async function pdfItems(f){
     await window.__mhNeed('pdfjs');
-    const pdf=await window.pdfjsLib.getDocument({data:new Uint8Array(await f.arrayBuffer())}).promise; const out=[];
+    const pdf=await window.pdfjsLib.getDocument({data:await (window.__mhTextPdf||(x=>x))(new Uint8Array(await f.arrayBuffer()))}).promise; const out=[];
     for(let p=1;p<=pdf.numPages;p++){ const pg=await pdf.getPage(p); const tc=await pg.getTextContent();
       tc.items.forEach(it=>{ if(it.str&&it.str.trim()) out.push({p,x:it.transform[4],y:it.transform[5],w:it.width||0,s:it.str}); }); }
     return out;
@@ -38,7 +38,7 @@
   /* a PDF page drawn as an image (for scanned PDFs: each page is read on its own, so a long ledger is not cut off) */
   async function pdfPages(f){
     await window.__mhNeed('pdfjs');
-    const pdf=await window.pdfjsLib.getDocument({data:new Uint8Array(await f.arrayBuffer())}).promise, out=[];
+    const pdf=await window.pdfjsLib.getDocument({data:await (window.__mhTextPdf||(x=>x))(new Uint8Array(await f.arrayBuffer()))}).promise, out=[];
     for(let p=1;p<=pdf.numPages;p++) out.push(async()=>{ const pg=await pdf.getPage(p); const v0=pg.getViewport({scale:1}); const v=pg.getViewport({scale:Math.min(3,2200/Math.max(v0.width,v0.height))});
       const c=document.createElement('canvas'); c.width=Math.round(v.width); c.height=Math.round(v.height); const g=c.getContext('2d'); g.fillStyle='#fff'; g.fillRect(0,0,c.width,c.height);
       await pg.render({canvasContext:g,viewport:v}).promise; return canvasJpeg(c); });
