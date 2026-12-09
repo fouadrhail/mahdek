@@ -1487,3 +1487,8 @@ tr.click:hover>td{background:var(--soft)}
 .ar-t b.go{cursor:pointer}.ar-t b.go:hover{text-decoration:underline}
 .vault-st .mm{margin-inline-start:6px}
 .py-dl .go{cursor:pointer}.py-dl .go:hover{text-decoration:underline}
+
+.py-law{margin:6px 0 0;padding:8px 10px;border-radius:8px;background:#fdf0e6;color:#7a3a00;font-size:13px;line-height:1.5}
+.py-law .py-btn{margin-inline-start:6px;padding:4px 10px;font-size:13px}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .py-law{background:#3a2412;color:#f4c49a}}
+:root[data-theme="dark"] .py-law{background:#3a2412;color:#f4c49a}

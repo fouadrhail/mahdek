@@ -49,7 +49,13 @@
     if(withPreset){ const pre=el('select'); [['','שיטה מוכנה…'],['a','שיטה א׳: 9 שעות ביום, שישי עד 16:00, שבת מ־10:00 בתעריף קבוע'],['b','שיטה ב׳: שישי 10:00 עד שבת 22:00 ב־150%']].forEach(([v,t])=>{ const o=el('option',null,t); o.value=v; pre.appendChild(o); });
       pre.onchange=()=>{ if(pre.value) onSave({...R,...PAY_PRESETS[pre.value]},true); }; g.appendChild(field('התחלה מהירה',pre,true)); }
     const daily=inp(R.daily,'ריק = בלי שעות נוספות','number'); daily.step='0.1'; daily.min='0'; g.appendChild(field('שעות 100% ביום (א׳–ה׳)',daily));
-    const o125=inp(R.ot125,'2','number'); o125.step='0.5'; o125.min='0'; g.appendChild(field('שעות 125% (הנוספות הראשונות, השאר 150%)',o125));
+    const o125=inp(R.ot125,'2','number'); o125.step='0.5'; o125.min='0'; const f125=field('שעות נוספות ב־125% בכל יום (מהשעה הנוספת הבאה 150%)',o125); g.appendChild(f125);
+    /* the law: the first two overtime hours of a day at 125%, from the third one 150%. Anything else is shown as a warning with a one-click fix */
+    const law=el('p','py-law'); f125.appendChild(law);
+    const lawCheck=()=>{ const v=o125.value===''?2:+o125.value; law.textContent=''; law.hidden=v===2; if(v===2) return;
+      law.appendChild(document.createTextNode('לא לפי החוק: '+(v>2?'כאן '+v+' שעות נוספות ביום נספרות 125%':'כאן רק '+v+' שעות נספרות 125%')+'. לפי החוק: שעתיים ב־125%, ומהשעה הנוספת השלישית 150%. '));
+      const fx=el('button','py-btn','לתקן לפי החוק'); fx.type='button'; fx.onclick=()=>{ o125.value='2'; o125.dispatchEvent(new Event('change')); }; law.appendChild(fx); };
+    lawCheck(); o125.addEventListener('input',lawCheck); o125.addEventListener('change',lawCheck);
     const fri=inp(R.fri,'ריק = כמו יום רגיל','time'); g.appendChild(field('שישי: 100% עד השעה (אחריה נוספות)',fri));
     const ron=el('select'); [['0','בלי חלון שבת / מנוחה'],['1','יש חלון שבת / מנוחה']].forEach(([v,t])=>{ const o=el('option',null,t); o.value=v; if((R.restOn?'1':'0')===v) o.selected=true; ron.appendChild(o); }); g.appendChild(field('שבת ומנוחה',ron));
     const fd=daySel(R.restFrom.d), ft=inp(R.restFrom.t,'','time'), td=daySel(R.restTo.d), tt=inp(R.restTo.t,'','time');
@@ -60,7 +66,7 @@
     const notes=el('textarea'); notes.value=R.notes||''; notes.placeholder='כללים מיוחדים שאין להם שדה כאן: חגים, נסיעות, עיגול שעות…'; g.appendChild(field('הערות לאופן החישוב',notes,true));
     const ruleFields=[...g.children].slice(withPreset?2:1).filter(x=>!x.contains(notes));
     const showRest=()=>{ const f=mode.value==='file'; ruleFields.forEach(x=>{ x.hidden=f; }); if(!f){ rf.hidden=rt.hidden=rk.hidden=ron.value!=='1'; } }; showRest();
-    const save=()=>{ showRest(); onSave({mode:mode.value,daily:daily.value===''?'':+daily.value,ot125:o125.value===''?0:+o125.value,fri:fri.value,restOn:ron.value==='1',restFrom:{d:+fd.value,t:ft.value||'00:00'},restTo:{d:+td.value,t:tt.value||'23:59'},restKind:kind.value,restVal:+val.value||0,breakMin:brk.value===''?'':+brk.value,breakAfter:aft.value===''?'':+aft.value,notes:notes.value}); };
+    const save=()=>{ showRest(); onSave({mode:mode.value,daily:daily.value===''?'':+daily.value,ot125:o125.value===''?2:+o125.value,fri:fri.value,restOn:ron.value==='1',restFrom:{d:+fd.value,t:ft.value||'00:00'},restTo:{d:+td.value,t:tt.value||'23:59'},restKind:kind.value,restVal:+val.value||0,breakMin:brk.value===''?'':+brk.value,breakAfter:aft.value===''?'':+aft.value,notes:notes.value}); };
     [mode,daily,o125,fri,ron,fd,ft,td,tt,kind,val,brk,aft,notes].forEach(x=>x.addEventListener('change',save));
     return g;
   }
@@ -85,6 +91,7 @@
     if(!c.rules) rd.appendChild(el('p','py-wait','לחברה הזו עוד לא הוגדר אופן חישוב. עד שיוגדר: אם בדוח הנוכחות כבר יש חלוקה ל־100% / 125% / 150% מהדק לוקח אותה, ואם אין – כל השעות נספרות 100%.'));
     rd.appendChild(rulesForm(c.rules,(r,redraw)=>{ c.rules=r; touch(c); drawCos(); if(redraw) drawCo(); else if(results) calc(); },true));
     k.appendChild(rd);
+    if(c.rules&&(c.rules.mode||'rules')==='rules'&&(c.rules.ot125===''||c.rules.ot125==null?2:+c.rules.ot125)!==2) k.appendChild(el('p','py-law','שים לב: בחברה הזו השעות הנוספות לא מחולקות לפי החוק (שעתיים 125%, ואז 150%). אפשר לתקן באופן החישוב למעלה.'));
     k.appendChild(calBox(c));
     const nEmp=Object.keys(c.emp||{}).length; if(nEmp) k.appendChild(el('p','sub','עובדים עם חישוב מיוחד בחברה הזו: '+Object.keys(c.emp).join(', ')));
     const acts=el('div','py-acts'); acts.appendChild(el('span','sp'));

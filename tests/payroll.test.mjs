@@ -143,3 +143,11 @@ test('hm and dec', () => {
   assert.equal(P.hm(-30), '-0:30');
   assert.equal(P.dec(90), 1.5);
 });
+
+test('overtime by law: first two overtime hours of a day at 125%, from the third one 150% (ג.כ., נור בים 25/11)', () => {
+  const R = { daily: 8.5, ot125: 2, restOn: false };
+  const r = P.payShift(new Date(2026, 10, 25), 6 * 60 + 30, 18 * 60 + 20, R);
+  assert.equal(r.reg, 510); assert.equal(r.ot125, 120); assert.equal(r.ot150, 80); assert.equal(r.total, 710);
+  const m = P.payShift(new Date(2026, 10, 25), 6 * 60 + 30, 18 * 60 + 20, { ...R, daily: 7 });
+  assert.equal(m.reg, 420); assert.equal(m.ot125, 120); assert.equal(m.ot150, 170);
+});
