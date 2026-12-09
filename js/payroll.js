@@ -382,7 +382,7 @@
       rm.onclick=()=>{ if(!armed){ armed=true; rm.textContent='ללחוץ שוב להסרה'; setTimeout(()=>{ armed=false; rm.textContent='הסרה מהחודש'; },4000); return; }
         delete c.months[curMonth].emp[x.who]; c.gone=c.gone||{}; c.gone[curMonth+'|'+x.who]=new Date().toISOString(); touch(c); drawMonth(); if(results&&results.people&&results.people.some(q=>q.who===x.who)) drawResults(); };
       rm.classList.add('keep','danger'); rm.textContent='הסרה מהחודש';
-      const td=el('td'); td.className='acts'; td.appendChild(window.__mhMenu([op,slipBtn(x.who),rm],{label:'אפשרויות · '+x.who})); tr.appendChild(td); tr.classList.add('click'); tr.title='לחיצה לפירוט יומי'; tr.onclick=e=>{ if(!e.target.closest('.acts')) openSaved(x); }; t.appendChild(tr);
+      const td=el('td'); td.className='acts'; td.appendChild(window.__mhMenu([op,slipBtn(x.who),rm],{label:'אפשרויות · '+x.who})); tr.appendChild(td); tr.classList.add('click'); tr.onclick=e=>{ if(!e.target.closest('.acts')) openSaved(x); }; t.appendChild(tr);
       for(const k in all) all[k]+=x[k]||0; dd+=x.days; });
     if(list.length){ const tot=el('tr','tot'); tot.appendChild(el('td',null,'סה״כ')); tot.appendChild(el('td',null,String(dd))); C.forEach(([k])=>tot.appendChild(el('td',null,d2(all[k])))); tot.append(el('td'),el('td')); t.appendChild(tot); }
     fromSlip.forEach(who=>{ const tr=el('tr','fixed'); tr.appendChild(el('td',null,who+' · מהתלוש')); tr.appendChild(el('td',null,'—')); C.forEach(()=>tr.appendChild(el('td',null,'—'))); tr.appendChild(el('td','net',money(netOf(who))));

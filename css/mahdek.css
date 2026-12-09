@@ -1474,7 +1474,7 @@ body.side-off .side{order:-1;position:static;justify-self:end;width:auto;display
 .mm-btn.txt{font-size:14px;font-weight:600}
 .mm-btn:hover,.mm-btn[aria-expanded=true]{background:var(--soft)}
 .mm-btn:focus-visible{outline:2px solid currentColor;outline-offset:2px}
-.mm-pop{position:fixed;z-index:200;min-width:190px;max-width:calc(100vw - 16px);padding:6px;border-radius:12px;border:1px solid var(--rule);background:var(--paper);box-shadow:0 10px 30px rgba(0,0,0,.16);display:flex;flex-direction:column;gap:2px}
+.mm-pop{position:fixed;z-index:1000;isolation:isolate;opacity:1;min-width:190px;max-width:calc(100vw - 16px);padding:6px;border-radius:12px;border:1px solid var(--rule);background:var(--paper);box-shadow:0 10px 30px rgba(0,0,0,.16);display:flex;flex-direction:column;gap:2px}
 .mm-pop[hidden]{display:none}
 .mm-pop .mm-it{display:block;width:100%;text-align:start;padding:10px 12px;min-height:40px;border:0;border-radius:8px;background:none;color:inherit;font:inherit;font-size:14px;cursor:pointer;box-shadow:none}
 .mm-pop .mm-it:hover,.mm-pop .mm-it:focus-visible{background:var(--soft);outline:none}
