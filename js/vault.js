@@ -56,8 +56,7 @@
       if(S.busy){ box.classList.add('busy'); box.textContent='מסנכרן…'+(S.pending?' ('+S.pending+' ממתינים)':''); return; }
       if(S.err){ box.classList.add('bad'); box.textContent=S.err+(S.pending?' · '+S.pending+' ממתינים לסנכרון':''); }
       else{ box.classList.add('ok'); box.textContent=(S.pending?S.pending+' ממתינים לסנכרון':'מסונכרן')+(S.last?' · עודכן '+hhmm(S.last):''); }
-      const pb=document.createElement('button'); pb.type='button'; pb.className='vault-go'; pb.textContent='חיבור מכשיר נוסף'; pb.onclick=()=>pair(); box.appendChild(pb);
-      const sb=document.createElement('button'); sb.type='button'; sb.className='vault-go'; sb.textContent='שמירת הסיסמה בדפדפן'; sb.title='כדי שהכניסה תחזור לבד גם אחרי מחיקת היסטוריה'; sb.onclick=()=>login(tok(),'לוחצים "שמירת הסיסמה" ומאשרים כשהדפדפן שואל.'); box.appendChild(sb); };
+      const pb=document.createElement('button'); pb.type='button'; pb.className='vault-go'; pb.textContent='חיבור מכשיר נוסף'; pb.onclick=()=>pair();       const sb=document.createElement('button'); sb.type='button'; sb.className='vault-go'; sb.textContent='שמירת הסיסמה בדפדפן'; sb.title='כדי שהכניסה תחזור לבד גם אחרי מחיקת היסטוריה'; sb.onclick=()=>login(tok(),'לוחצים "שמירת הסיסמה" ומאשרים כשהדפדפן שואל.'); box.appendChild(window.__mhMenu?window.__mhMenu([pb,sb],{label:'אפשרויות סנכרון'}):(box.append(pb,sb),document.createTextNode(''))); };
     subs.add(draw); draw(); return draw;
   }
   function setPending(n){ S.pending=n; emit(); }

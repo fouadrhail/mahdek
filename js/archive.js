@@ -203,7 +203,7 @@
       let lastM=null;
       list.forEach(x=>{ if(x.month!==lastM){ lastM=x.month; rows.appendChild(el('div','ar-m',monthLabel(x.month))); }
         const r=el('div','ar-row'+(x.pending?' pend':'')+(x.check?' chk':'')); r.appendChild(el('span','ar-ic',(x.ext||'').slice(0,4).toUpperCase()));
-        const t=el('div','ar-t'); t.appendChild(el('b',null,x.name));
+        const t=el('div','ar-t'); const tb=el('b',x.pending?null:'go',x.name); if(!x.pending){ tb.onclick=()=>viewItem(x); tb.title='צפייה'; } t.appendChild(tb);
         t.appendChild(el('small',null,[x.cat,dmy(x.date),x.total?Number(x.total).toLocaleString('he-IL',{minimumFractionDigits:2})+' ₪':'',SRC[x.src]||'',x.dev,size(x.size||0),x.pending?'ממתין לסנכרון':'',x.check?'כדאי לבדוק את השם':''].filter(Boolean).join(' · ')));
         r.appendChild(t);
         const acts=el('div','ar-acts');
@@ -217,7 +217,7 @@
         const del=el('button','py-btn','מחיקה'); del.type='button'; let armed=false;
         del.onclick=async()=>{ if(!armed){ armed=true; del.textContent='ללחוץ שוב'; setTimeout(()=>{ armed=false; del.textContent='מחיקה'; },4000); return; }
           if(x.pending){ await qDel(x.id); await refreshPending(); draw(); return; } removeItem(c.id,x); };
-        acts.appendChild(del); r.appendChild(acts); rows.appendChild(r); });
+        del.classList.add('keep','danger'); acts.append(window.__mhMenu([...acts.children,del],{label:'אפשרויות המסמך'})); r.appendChild(acts); rows.appendChild(r); });
     }
     drawRows();
   }

@@ -1520,3 +1520,30 @@
   }
   render();
 })();
+
+/* one "⋯" button that holds the less used options of a row or a box, so each place shows one thing until you ask for more */
+(()=>{
+  let open=null;
+  const close=()=>{ if(!open) return; open.pop.hidden=true; open.btn.setAttribute('aria-expanded','false'); open=null; };
+  document.addEventListener('click',e=>{ if(open&&!open.wrap.contains(e.target)) close(); },true);
+  document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&open){ const b=open.btn; close(); b.focus(); } });
+  window.addEventListener('scroll',close,true); window.addEventListener('resize',close);
+  /* items: buttons or labels (a label holding a file input opens the file picker). An item with class "keep" leaves the menu open (asks "press again"). */
+  window.__mhMenu=(items,opt={})=>{
+    const wrap=document.createElement('span'); wrap.className='mm';
+    const btn=document.createElement('button'); btn.type='button'; btn.className='mm-btn'+(opt.text?' txt':'');
+    btn.setAttribute('aria-haspopup','menu'); btn.setAttribute('aria-expanded','false'); btn.setAttribute('aria-label',opt.label||'אפשרויות'); btn.title=opt.label||'אפשרויות';
+    btn.textContent=opt.text?opt.text+' ▾':'⋯';
+    const pop=document.createElement('div'); pop.className='mm-pop'; pop.setAttribute('role','menu'); pop.hidden=true;
+    items.filter(Boolean).forEach(it=>{ it.classList.add('mm-it'); it.setAttribute('role','menuitem'); pop.appendChild(it);
+      it.addEventListener('click',()=>{ if(!it.classList.contains('keep')) setTimeout(close,0); }); });
+    btn.onclick=e=>{ e.stopPropagation(); if(open&&open.wrap===wrap){ close(); return; } close();
+      pop.hidden=false; btn.setAttribute('aria-expanded','true'); open={wrap,btn,pop};
+      /* fixed, so a table that scrolls sideways does not cut it */
+      const r=btn.getBoundingClientRect(), w=pop.offsetWidth, h=pop.offsetHeight;
+      let left=document.dir==='rtl'||document.documentElement.dir==='rtl'?r.left:r.right-w; left=Math.max(8,Math.min(left,innerWidth-w-8));
+      let top=r.bottom+4; if(top+h>innerHeight-8) top=Math.max(8,r.top-h-4);
+      pop.style.left=left+'px'; pop.style.top=top+'px'; const f=pop.querySelector('button,label'); if(f&&f.focus) f.focus(); };
+    wrap.append(btn,pop); return wrap;
+  };
+})();

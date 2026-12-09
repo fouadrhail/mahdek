@@ -1015,7 +1015,7 @@ body[data-tab="convert"]{--sec:var(--sage)} body[data-tab="edit"]{--sec:var(--bl
 .mainnav button[aria-selected="true"]{box-shadow:0 2px 6px rgba(0,0,0,.22)}
 @media (max-width:640px){.mainnav{display:grid;grid-template-columns:1fr 1fr;width:100%;border-radius:20px}.mainnav button{justify-content:center;padding:10px 8px;border-radius:14px}}
 #m-home,#m-mail,#m-lab,#s-home,#s-mail,#s-lab{display:none!important}
-.py-nm{padding:2px 8px;font-size:.78rem;margin-inline-start:4px}.py-nmi{width:9em;max-width:100%;padding:3px 6px;border:1px solid var(--line,#ddd);border-radius:8px;font:inherit;background:var(--bg,#fff);color:inherit}
+.py-nm{padding:2px 8px;font-size:.78rem;margin-inline-start:4px}.py-nmi{width:9em;max-width:100%;padding:3px 6px;border:1px solid var(--rule);border-radius:8px;font:inherit;background:var(--bg,#fff);color:inherit}
 .py-rd{margin:8px 0}.py-rd>summary{cursor:pointer;font-weight:600;color:var(--ink);padding:6px 0}
 .py-err{color:var(--ml-flag);font-size:.85rem}
 .lb-drop{display:flex;align-items:center;justify-content:center;gap:10px;border:1.5px dashed var(--rule);border-radius:12px;padding:14px;color:var(--muted);cursor:pointer;font-size:.88rem;text-align:center}
@@ -1467,3 +1467,23 @@ body.side-off .side{order:-1;position:static;justify-self:end;width:auto;display
 .py-paste{border:1px solid var(--rule);border-radius:16px;padding:12px 14px;margin:4px 0 10px}
 .py-paste textarea{width:100%;box-sizing:border-box;border:1px solid var(--rule);border-radius:12px;padding:10px;font:inherit;font-variant-numeric:tabular-nums;direction:ltr;text-align:left;background:var(--paper);color:var(--ink)}
 .py-scan{margin:0 0 10px;padding:10px 14px;border-radius:12px;background:var(--soft,#eef0f3);font-weight:600}
+
+/* ⋯ options menu */
+.mm{position:relative;display:inline-block;vertical-align:middle}
+.mm-btn{min-width:40px;height:36px;padding:0 10px;border-radius:10px;border:1px solid var(--rule);background:var(--paper);color:inherit;font:inherit;font-size:18px;line-height:1;cursor:pointer}
+.mm-btn.txt{font-size:14px;font-weight:600}
+.mm-btn:hover,.mm-btn[aria-expanded=true]{background:var(--soft)}
+.mm-btn:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+.mm-pop{position:fixed;z-index:200;min-width:190px;max-width:calc(100vw - 16px);padding:6px;border-radius:12px;border:1px solid var(--rule);background:var(--paper);box-shadow:0 10px 30px rgba(0,0,0,.16);display:flex;flex-direction:column;gap:2px}
+.mm-pop[hidden]{display:none}
+.mm-pop .mm-it{display:block;width:100%;text-align:start;padding:10px 12px;min-height:40px;border:0;border-radius:8px;background:none;color:inherit;font:inherit;font-size:14px;cursor:pointer;box-shadow:none}
+.mm-pop .mm-it:hover,.mm-pop .mm-it:focus-visible{background:var(--soft);outline:none}
+.mm-pop .mm-it.danger{color:#b3261e}
+.mm-pop .mm-it[disabled]{opacity:.5;cursor:default}
+.box-head{display:flex;align-items:center;gap:8px}.box-head>:first-child{flex:1;margin:0}
+tr.click>td:not(.acts){cursor:pointer}
+tr.click:hover>td{background:var(--soft)}
+#pyMonth td.acts{width:56px!important;text-align:center}
+.ar-t b.go{cursor:pointer}.ar-t b.go:hover{text-decoration:underline}
+.vault-st .mm{margin-inline-start:6px}
+.py-dl .go{cursor:pointer}.py-dl .go:hover{text-decoration:underline}

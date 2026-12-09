@@ -91,13 +91,13 @@
     const del=el('button','py-btn','מחיקת החברה'); del.type='button'; let armed=false;
     del.onclick=()=>{ if(!armed){ armed=true; del.textContent='ללחוץ שוב כדי למחוק'; setTimeout(()=>{ armed=false; del.textContent='מחיקת החברה'; },4000); return; }
       deleted[c.id]=new Date().toISOString(); cos=cos.filter(x=>x!==c); cur=cos[0]?cos[0].id:null; results=null; saveLocal(); push(); drawCos(); drawCo(); };
-    acts.appendChild(del); k.appendChild(acts); box.appendChild(k);
-    const a=el('div','py-card'); a.appendChild(el('h3',null,'קובץ נוכחות'));
-    a.appendChild(el('p','sub','Excel, CSV, PDF או צילום של דוח נוכחות. כמה עובדים בקובץ – מהדק מפריד ביניהם, סופר ימי עבודה ומסכם 100%, 125%, 150% וסה״כ, בשעות עשרוניות לתוכנת השכר (שעה וחצי = 1.50). הקובץ נשמר גם בארכיון של החברה, לפי החודש.'));
+    del.classList.add('keep','danger'); acts.appendChild(window.__mhMenu([del],{label:'אפשרויות החברה'})); k.appendChild(acts); box.appendChild(k);
+    const a=el('div','py-card'); const ah=el('div','box-head'); ah.appendChild(el('h3',null,'קובץ נוכחות')); a.appendChild(ah);
+    a.appendChild(el('p','sub','Excel, CSV, PDF או צילום. מהדק מפריד בין העובדים ומסכם 100%, 125%, 150% בשעות עשרוניות (שעה וחצי = 1.50). הקובץ נשמר גם בארכיון.'));
     const cam=el('label','ar-pick cam'); const ci=el('input'); ci.type='file'; ci.accept='image/*'; ci.setAttribute('capture','environment'); ci.hidden=true; cam.appendChild(ci); cam.appendChild(el('span',null,'צילום דוח נוכחות'));
     ci.onchange=()=>{ if(ci.files.length) readFiles([...ci.files]); ci.value=''; }; const cr=el('div','ar-btns'); cr.appendChild(cam);
     /* the phone reads a photo far better than the browser can: copy its text (iPhone: Live Text, Android: Google Lens) and paste it here */
-    const pb=el('button','ar-pick','הדבקת טקסט מצילום'); pb.type='button'; cr.appendChild(pb); a.appendChild(cr);
+    const pb=el('button','ar-pick','הדבקת טקסט מצילום'); pb.type='button'; cr.appendChild(pb); ah.appendChild(window.__mhMenu([cam,pb],{text:'עוד דרכים',label:'עוד דרכים להעלות נוכחות'}));
     const pp=el('div','py-paste'); pp.hidden=true;
     pp.appendChild(el('p','sub','באייפון: פותחים את הצילום, לוחצים על סמל הטקסט (או לחיצה ארוכה על המספרים), "בחר הכול" ו"העתק". באנדרואיד: Google Lens ← טקסט ← העתקה. מדביקים כאן – הסדר לא משנה.'));
     const ta=el('textarea'); ta.rows=7; ta.setAttribute('aria-label','הטקסט מהצילום'); ta.placeholder='01/11/26 18:13:52  01/11/26 18:14:08 …'; pp.appendChild(ta);
@@ -315,22 +315,22 @@
       b.onclick=()=>{ curMonth=k; drawMonth(); }; bar.appendChild(b); });
     const other=el('input'); other.type='month'; other.setAttribute('aria-label','חודש אחר'); other.title='חודש אחר'; other.onchange=()=>{ if(other.value){ curMonth=other.value; drawMonth(); } }; bar.appendChild(other);
     box.appendChild(bar);
-    const sync=el('p','vault-st'); box.appendChild(sync); if(V()) V().badge(sync);
     /* documents of the month: photographed or uploaded here, kept in the company's archive */
-    const dk=el('div','py-docs'); dk.appendChild(el('h4',null,'מסמכי שכר לחודש '+monthLabel(curMonth)));
+    const dk=el('div','py-docs'); const dh=el('div','box-head'); dh.appendChild(el('h4',null,'מסמכי שכר לחודש '+monthLabel(curMonth))); dk.appendChild(dh);
     const row=el('div','ar-btns');
     const mk=curMonth; const pick=(label,cap)=>{ const l=el('label','ar-pick'+(cap?' cam':'')); const i=el('input'); i.type='file'; i.hidden=true; if(cap){ i.accept='image/*'; i.setAttribute('capture','environment'); } else i.multiple=true;
       i.onchange=()=>{ if(i.files.length&&window.__mhArc) window.__mhArc.addFiles([...i.files],{coId:c.id,src:'payroll',cat:'שכר',month:mk}); i.value=''; setTimeout(drawMonth,300); };
       l.appendChild(i); l.appendChild(el('span',null,label)); return l; };
     const sl=el('label','ar-pick dark-out'); const si=el('input'); si.type='file'; si.hidden=true; si.multiple=true; si.accept='.pdf,application/pdf,image/*';
     si.onchange=()=>{ if(si.files.length) uploadSlips([...si.files],c,mk); si.value=''; }; sl.appendChild(si); sl.appendChild(el('span',null,'העלאת תלושים (מתפצלים לפי עובד)'));
-    row.append(sl,pick('צילום מסמך',true),pick('העלאת מסמך',false)); dk.appendChild(row);
-    const dz=el('div','lb-drop ar-drop'); dz.tabIndex=0; dz.setAttribute('role','note'); dz.textContent='אפשר גם לגרור לכאן קבצים: קובץ תלושים מתפצל לפי עובד, וכל מסמך אחר נשמר לחודש';
-    dz.addEventListener('dragover',e=>{ e.preventDefault(); dz.classList.add('drag'); }); dz.addEventListener('dragleave',()=>dz.classList.remove('drag'));
-    dz.addEventListener('drop',async e=>{ e.preventDefault(); dz.classList.remove('drag'); const fs=[...(e.dataTransfer&&e.dataTransfer.files||[])]; if(!fs.length) return;
-      const slips=[], other=[]; for(const f of fs){ (await looksSlip(f)?slips:other).push(f); }
+    dh.appendChild(window.__mhMenu([sl,pick('צילום מסמך',true),pick('העלאת מסמך אחר',false)],{text:'הוספה',label:'הוספת מסמכים לחודש'}));
+    const dz=el('label','lb-drop ar-drop'); const dzi=el('input'); dzi.type='file'; dzi.hidden=true; dzi.multiple=true; dzi.accept='.pdf,application/pdf,image/*,.xlsx,.xls,.csv'; dz.appendChild(dzi); dz.appendChild(el('span',null,'גוררים לכאן או לוחצים לבחירה · תלושים מתפצלים לפי עובד, כל מסמך אחר נשמר לחודש'));
+    const takeDocs=async fs=>{ const slips=[], other=[]; for(const f of fs){ (await looksSlip(f)?slips:other).push(f); }
       if(other.length&&window.__mhArc) await window.__mhArc.addFiles(other,{coId:c.id,src:'payroll',cat:'שכר',month:mk});
-      if(slips.length) await uploadSlips(slips,c,mk); else drawMonth(); });
+      if(slips.length) await uploadSlips(slips,c,mk); else drawMonth(); };
+    dzi.onchange=()=>{ const fs=[...dzi.files]; dzi.value=''; if(fs.length) takeDocs(fs); };
+    dz.addEventListener('dragover',e=>{ e.preventDefault(); dz.classList.add('drag'); }); dz.addEventListener('dragleave',()=>dz.classList.remove('drag'));
+    dz.addEventListener('drop',e=>{ e.preventDefault(); dz.classList.remove('drag'); const fs=[...(e.dataTransfer&&e.dataTransfer.files||[])]; if(fs.length) takeDocs(fs); });
     dk.appendChild(dz);
     const sst=el('p','sub'); sst.id='pySlipSt'; sst.setAttribute('role','status'); sst.textContent=slipMsg; dk.appendChild(sst);
     const md=docs.filter(x=>x.month===curMonth);
@@ -338,13 +338,13 @@
     const placed=md.filter(x=>x.slip&&x.emp), loose=md.filter(x=>!(x.slip&&x.emp));
     if(placed.length) dk.appendChild(el('p','sub',(placed.length===1?'תלוש אחד שמור':placed.length+' תלושים שמורים')+' אצל העובדים, בטבלה למטה (צפייה בתלוש בשורה של כל עובד).'));
     if(loose.length){ const names=empNames(c); const ul=el('ul','py-dl'); loose.forEach(x=>{ const li=el('li'); const b=el('button','py-btn',x.pending?'ממתין לסנכרון':'צפייה'); b.type='button'; b.disabled=!!x.pending; b.onclick=()=>window.__mhArc.viewItem(x);
-      li.appendChild(el('span',null,x.name+(x.slip&&x.net!==''&&x.net!=null?' · נטו '+Number(x.net).toLocaleString('he-IL',{minimumFractionDigits:2})+' ₪':'')));
+      const nm=el('span',x.pending?null:'go',x.name+(x.slip&&x.net!==''&&x.net!=null?' · נטו '+Number(x.net).toLocaleString('he-IL',{minimumFractionDigits:2})+' ₪':'')+(x.pending?' · ממתין לסנכרון':'')); if(!x.pending){ nm.onclick=()=>window.__mhArc.viewItem(x); nm.title='צפייה'; } li.appendChild(nm);
       /* a payslip whose name was not found: choose the employee by hand */
       if(x.slip&&!x.emp&&names.length){ const se=el('select'); se.setAttribute('aria-label','שיוך התלוש לעובד'); [['','שיוך לעובד…'],...names.map(n=>[n,n])].forEach(([v,t])=>{ const o=el('option',null,t); o.value=v; se.appendChild(o); });
         se.onchange=async()=>{ if(!se.value) return; await window.__mhArc.setMeta(c.id,x,{emp:se.value,name:'תלוש '+se.value+' '+monthLabel(x.month)}); drawMonth(); }; li.appendChild(se); }
       const del=el('button','py-btn','מחיקה'); del.type='button'; let armed=false; del.title='מחיקת הקובץ מהארכיון ומכל המכשירים';
       del.onclick=async()=>{ if(!armed){ armed=true; del.textContent='ללחוץ שוב'; setTimeout(()=>{ armed=false; del.textContent='מחיקה'; },4000); return; } del.disabled=true; await window.__mhArc.remove(c.id,x); drawMonth(); };
-      li.append(b,del); ul.appendChild(li); }); dk.appendChild(ul); }
+      del.classList.add('keep','danger'); li.appendChild(window.__mhMenu([x.pending?null:b,del],{label:'אפשרויות המסמך'})); ul.appendChild(li); }); dk.appendChild(ul); }
     else if(!placed.length) dk.appendChild(el('p','sub','עוד אין מסמכים לחודש הזה: תלושים, דוחות נוכחות, טפסים. מה שמצלמים כאן נשמר בארכיון של החברה ומופיע בכל מכשיר.'));
     box.appendChild(dk);
     const fixed=Object.values(c.fixed||{}).sort((a,b)=>String(a.who).localeCompare(String(b.who),'he'));
@@ -355,7 +355,7 @@
     const slipBtn=who=>{ const d=slipOf(who);
       if(d){ const b=el('button','py-btn',d.pending?'תלוש (ממתין)':'צפייה בתלוש'); b.type='button'; b.disabled=!!d.pending; b.title=d.name; b.onclick=()=>window.__mhArc.viewItem(d); return b; }
       const l=el('label','py-btn py-up'); const i=el('input'); i.type='file'; i.hidden=true; i.accept='.pdf,application/pdf,image/*';
-      i.onchange=()=>{ if(i.files.length) uploadSlips([...i.files],c,curMonth,who); i.value=''; }; l.appendChild(i); l.appendChild(document.createTextNode('+ תלוש')); l.title='העלאת התלוש של '+who; return l; };
+      i.onchange=()=>{ if(i.files.length) uploadSlips([...i.files],c,curMonth,who); i.value=''; }; l.appendChild(i); l.appendChild(document.createTextNode('העלאת תלוש')); l.title='העלאת התלוש של '+who; return l; };
     const head=el('div','py-acts'); head.appendChild(el('h3',null,'עובדים · '+monthLabel(curMonth)));
     head.appendChild(el('span','sp'));
     const addF=el('button','py-btn','+ עובד בשכר קבוע'); addF.type='button'; head.appendChild(addF);
@@ -377,19 +377,21 @@
     const all={reg:0,ot125:0,ot150:0,rest:0,total:0}; let dd=0;
     list.forEach(x=>{ const tr=el('tr'); tr.appendChild(el('td',null,x.who+(x.own?' · חישוב מיוחד':'')+(x.edited?' · נערך':''))); tr.appendChild(el('td',null,String(x.days)));
       C.forEach(([k])=>tr.appendChild(el('td',null,d2(x[k]||0)))); tr.appendChild(el('td','net',money(netOf(x.who))));
-      const op=el('button','py-btn dark','פירוט'); op.type='button'; op.title='פירוט יומי ועריכה'; op.onclick=()=>openSaved(x);
+      const op=el('button','py-btn','פירוט יומי ועריכה'); op.type='button'; op.onclick=()=>openSaved(x);
       const rm=el('button','py-btn','הסרה'); rm.type='button'; let armed=false;
-      rm.onclick=()=>{ if(!armed){ armed=true; rm.textContent='ללחוץ שוב'; setTimeout(()=>{ armed=false; rm.textContent='הסרה'; },4000); return; }
+      rm.onclick=()=>{ if(!armed){ armed=true; rm.textContent='ללחוץ שוב להסרה'; setTimeout(()=>{ armed=false; rm.textContent='הסרה מהחודש'; },4000); return; }
         delete c.months[curMonth].emp[x.who]; c.gone=c.gone||{}; c.gone[curMonth+'|'+x.who]=new Date().toISOString(); touch(c); drawMonth(); if(results&&results.people&&results.people.some(q=>q.who===x.who)) drawResults(); };
-      const td=el('td'); td.className='acts'; const sb=slipBtn(x.who); if(sb) td.append(sb,document.createTextNode(' ')); td.append(op,document.createTextNode(' '),rm); tr.appendChild(td); t.appendChild(tr);
+      rm.classList.add('keep','danger'); rm.textContent='הסרה מהחודש';
+      const td=el('td'); td.className='acts'; td.appendChild(window.__mhMenu([op,slipBtn(x.who),rm],{label:'אפשרויות · '+x.who})); tr.appendChild(td); tr.classList.add('click'); tr.title='לחיצה לפירוט יומי'; tr.onclick=e=>{ if(!e.target.closest('.acts')) openSaved(x); }; t.appendChild(tr);
       for(const k in all) all[k]+=x[k]||0; dd+=x.days; });
     if(list.length){ const tot=el('tr','tot'); tot.appendChild(el('td',null,'סה״כ')); tot.appendChild(el('td',null,String(dd))); C.forEach(([k])=>tot.appendChild(el('td',null,d2(all[k])))); tot.append(el('td'),el('td')); t.appendChild(tot); }
     fromSlip.forEach(who=>{ const tr=el('tr','fixed'); tr.appendChild(el('td',null,who+' · מהתלוש')); tr.appendChild(el('td',null,'—')); C.forEach(()=>tr.appendChild(el('td',null,'—'))); tr.appendChild(el('td','net',money(netOf(who))));
-      const td=el('td'); td.className='acts'; const sb=slipBtn(who); if(sb) td.appendChild(sb); tr.appendChild(td); t.appendChild(tr); });
+      const td=el('td'); td.className='acts'; td.appendChild(window.__mhMenu([slipBtn(who)],{label:'אפשרויות · '+who})); tr.appendChild(td); t.appendChild(tr); });
     fixed.forEach(x=>{ const tr=el('tr','fixed'); tr.appendChild(el('td',null,x.who+' · שכר קבוע'+(x.note?' · '+x.note:''))); tr.appendChild(el('td',null,'—')); C.forEach(()=>tr.appendChild(el('td',null,'—'))); tr.appendChild(el('td','net',money(netOf(x.who))));
       const rm=el('button','py-btn','הסרה'); rm.type='button'; let armed=false;
       rm.onclick=()=>{ if(!armed){ armed=true; rm.textContent='ללחוץ שוב'; setTimeout(()=>{ armed=false; rm.textContent='הסרה'; },4000); return; } delete c.fixed[x.who]; touch(c); drawMonth(); };
-      const td=el('td'); td.className='acts'; const sb=slipBtn(x.who); if(sb) td.append(sb,document.createTextNode(' ')); td.appendChild(rm); tr.appendChild(td); t.appendChild(tr); });
+      rm.classList.add('keep','danger');
+      const td=el('td'); td.className='acts'; td.appendChild(window.__mhMenu([slipBtn(x.who),rm],{label:'אפשרויות · '+x.who})); tr.appendChild(td); t.appendChild(tr); });
     w.appendChild(t); box.appendChild(w);
     const everyone=[...list.map(x=>x.who),...fixed.map(x=>x.who),...fromSlip]; const nets=everyone.map(netOf).filter(v=>v!=null);
     if(nets.length) box.appendChild(el('p','py-net','נטו לחודש, לפי התלושים: '+money(nets.reduce((a,b)=>a+b,0))+' · '+nets.length+' מתוך '+everyone.length+' עובדים'));
