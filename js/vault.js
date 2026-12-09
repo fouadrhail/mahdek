@@ -48,15 +48,20 @@
 
   /* the status line */
   const hhmm=t=>new Date(t).toLocaleTimeString('he-IL',{hour:'2-digit',minute:'2-digit',timeZone:'Asia/Jerusalem'});
+  /* refresh: fetch the newest version of Mahdek and the newest data, like closing and opening the app */
+  async function refresh(btn){ if(btn){ btn.disabled=true; btn.textContent='מרענן…'; }
+    try{ const reg=navigator.serviceWorker&&await navigator.serviceWorker.getRegistration(); if(reg){ await Promise.race([reg.update(),new Promise(r=>setTimeout(r,4000))]); } }catch(_){}
+    setTimeout(()=>location.reload(),300); }
+  const refBtn=()=>{ const b=document.createElement('button'); b.type='button'; b.className='vault-go ref'; b.textContent='↻ רענון'; b.title='טוען את הגרסה והנתונים הכי חדשים'; b.onclick=()=>refresh(b); return b; };
   function badge(box){
     const draw=()=>{ if(!box.isConnected){ subs.delete(draw); return; } box.textContent=''; box.className='vault-st';
       if(!tok()){ box.classList.add('warn'); box.appendChild(document.createTextNode('לא מחובר: מה שתוסיף נשמר רק במכשיר הזה. '));
         const b=document.createElement('button'); b.type='button'; b.className='vault-go'; b.textContent='כניסה'; b.onclick=()=>login();
-        box.appendChild(b); if(S.pending) box.appendChild(document.createTextNode(' · '+S.pending+' ממתינים לסנכרון')); return; }
+        box.appendChild(b); if(S.pending) box.appendChild(document.createTextNode(' · '+S.pending+' ממתינים לסנכרון')); box.appendChild(refBtn()); return; }
       if(S.busy){ box.classList.add('busy'); box.textContent='מסנכרן…'+(S.pending?' ('+S.pending+' ממתינים)':''); return; }
       if(S.err){ box.classList.add('bad'); box.textContent=S.err+(S.pending?' · '+S.pending+' ממתינים לסנכרון':''); }
       else{ box.classList.add('ok'); box.textContent=(S.pending?S.pending+' ממתינים לסנכרון':'מסונכרן')+(S.last?' · עודכן '+hhmm(S.last):''); }
-      const pb=document.createElement('button'); pb.type='button'; pb.className='vault-go'; pb.textContent='חיבור מכשיר נוסף'; pb.onclick=()=>pair();       const sb=document.createElement('button'); sb.type='button'; sb.className='vault-go'; sb.textContent='שמירת הסיסמה בדפדפן'; sb.title='כדי שהכניסה תחזור לבד גם אחרי מחיקת היסטוריה'; sb.onclick=()=>login(tok(),'לוחצים "שמירת הסיסמה" ומאשרים כשהדפדפן שואל.'); box.appendChild(window.__mhMenu?window.__mhMenu([pb,sb],{label:'אפשרויות סנכרון'}):(box.append(pb,sb),document.createTextNode(''))); };
+      const pb=document.createElement('button'); pb.type='button'; pb.className='vault-go'; pb.textContent='חיבור מכשיר נוסף'; pb.onclick=()=>pair();       const sb=document.createElement('button'); sb.type='button'; sb.className='vault-go'; sb.textContent='שמירת הסיסמה בדפדפן'; sb.title='כדי שהכניסה תחזור לבד גם אחרי מחיקת היסטוריה'; sb.onclick=()=>login(tok(),'לוחצים "שמירת הסיסמה" ומאשרים כשהדפדפן שואל.'); box.appendChild(refBtn()); box.appendChild(window.__mhMenu?window.__mhMenu([pb,sb],{label:'אפשרויות סנכרון'}):(box.append(pb,sb),document.createTextNode(''))); };
     subs.add(draw); draw(); return draw;
   }
   function setPending(n){ S.pending=n; emit(); }

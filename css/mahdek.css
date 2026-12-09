@@ -1492,3 +1492,4 @@ tr.click:hover>td{background:var(--soft)}
 .py-law .py-btn{margin-inline-start:6px;padding:4px 10px;font-size:13px}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .py-law{background:#3a2412;color:#f4c49a}}
 :root[data-theme="dark"] .py-law{background:#3a2412;color:#f4c49a}
+.vault-st .vault-go.ref{margin-inline-start:8px}
